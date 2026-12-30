@@ -2,7 +2,7 @@
 
 **Development preview · NOT_RUN · no approved gates**
 
-Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination. Deferred scope includes No BUSY insertion, locked sequences or multi-master arbitration.
+Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination. See [current limits](spec/responder.md).
 
 [Draft contract](spec/ahblite_vip_spec.md) · [Interface and transfer task](hdl/ahblite_if.sv) · [Active example](examples/quickstart/ahblite_quickstart.sv) · [Passive example](examples/passive/ahblite_passive.sv)
 
@@ -17,3 +17,13 @@ The preview configuration documents the source interface. It has not been approv
 ## Extended transfers
 
 [Block API, protocol options and limitations](spec/block_api.md) · Development source, verification deferred.
+
+
+## Responder extension
+
+AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture and two-cycle ERROR. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
+
+**Current limits** — Single manager. Arbitration belongs to an external interconnect.

@@ -16,4 +16,11 @@ One bus-lane-aligned word per beat. Use HBURST encodings 0–7 and HSIZE 0–2. 
 
 Status 0 indicates task completion, 1 rejects an invalid option or length, 2 reports a bus or frame error, 3 reports busy or arbitration loss, and 4 reports reset or watchdog expiry. Inspect responses and words after the sequence finishes. A partial result following reset is invalid. Increase cfg.max_cycles for long transfers.
 
-Deferred scope — No BUSY insertion, locked sequences or multi-master arbitration. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
+The initial single-role scope is extended below. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
+
+
+## Updated scope
+
+AHB-Lite pipelined target, locked bursts and BUSY insertion. Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
+
+Single manager. Arbitration belongs to an external interconnect. See [responder usage](responder.md).

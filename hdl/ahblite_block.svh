@@ -2,6 +2,7 @@
 
 
 task automatic transfer_block(
+  input bit locked,
   input int unsigned addr, write, size, burst, prot,
   inout logic [31:0] words[$],
   input logic [31:0] masks[$],
@@ -17,10 +18,11 @@ task automatic transfer_block(
      (burst==0 && n!=1) || (burst>=2 && n!=(4<<((burst-2)/2)))) begin status=1; return; end
   b=1<<size; span=n*b; base_addr=(a/span)*span;
   if(a%b || ((burst==1 || burst[0]) && a%1024+span>1024)) begin status=1; return; end
-  hburst=burst; hsize=size; hwrite=write; hprot=prot;
+  hmastlock=locked; hburst=burst; hsize=size; hwrite=write; hprot=prot;
   for(int i=0;i<=n;i++) begin
     hsel=i<n; htrans=i==n?0:(i==0?2:3); haddr=a[31:0];
     if(i>0 && write) hwdata=words[i-1];
+    if(i>0 && i<n && busy_cycles) htrans=1;
     do begin
       sample_edge();
       if(i>0 && hresp===1 && hready===0) begin tick(); htrans=0; hsel=0; end
@@ -28,8 +30,14 @@ task automatic transfer_block(
     if(i>0) begin
       responses.push_back(hresp);
       if(!write) words[i-1]=hrdata;
-      if(hresp!==0) begin status=2; tick(); htrans=0; hsel=0; return; end
+      if(hresp!==0) begin status=2; tick(); htrans=0; hsel=0; hmastlock=0; return; end
     end
+    if(i>0 && i<n && busy_cycles) begin
+      repeat(busy_cycles-1) begin tick(); do sample_edge(); while(hready!==1); end
+      tick(); htrans=3;
+      do sample_edge(); while(hready!==1);
+    end
+    if(i==n) hmastlock<=0;
     a+=b;
     if(burst>=2 && !burst[0] && a>=base_addr+span) a=base_addr;
     tick();

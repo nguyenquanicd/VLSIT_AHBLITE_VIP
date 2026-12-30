@@ -16,7 +16,7 @@ class ahblite_driver extends uvm_driver #(ahblite_item);
           fork
             begin
               if(req.extended_mode)
-                cfg.vif.transfer_block(req.opt_addr, req.opt_write, req.opt_size, req.opt_burst, req.opt_prot,
+                cfg.vif.transfer_block(req.locked, req.opt_addr, req.opt_write, req.opt_size, req.opt_burst, req.opt_prot,
                                        req.words,req.masks,req.responses,req.status);
               else cfg.vif.transfer(req.addr, req.data, req.write, req.result);
               done=1;

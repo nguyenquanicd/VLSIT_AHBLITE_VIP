@@ -9,4 +9,5 @@ package ahblite_vip_pkg;
   `include "ahblite_coverage.svh"
   `include "ahblite_agent.svh"
   `include "ahblite_seq.svh"
+  `include "ahblite_responder.svh"
 endpackage

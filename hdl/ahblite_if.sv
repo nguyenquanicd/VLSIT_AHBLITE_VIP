@@ -13,13 +13,16 @@ interface ahblite_if(input logic clk, rst_n);
   wire hready;
   wire hresp;
   wire [31:0] hrdata;
-  modport peer(input hsel, htrans, haddr, hwrite, hsize, hburst, hwdata, hprot, output hready, hresp, hrdata);
+  logic hmastlock;
+  int unsigned busy_cycles;
+  modport peer(input hmastlock, hsel, htrans, haddr, hwrite, hsize, hburst, hwdata, hprot, output hready, hresp, hrdata);
   task automatic tick(); @(negedge clk); endtask
   task automatic sample_edge(); @(posedge clk); endtask
   logic data_phase;
   always_ff @(posedge clk or negedge rst_n)
     if(!rst_n) data_phase<=0; else if(hready) data_phase<=hsel && htrans[1];
   task automatic idle();
+    hmastlock=0;
     hsel='0; htrans='0; haddr='0; hwrite='0; hsize='0; hburst='0; hwdata='0; hprot='0; 
   endtask
   task automatic transfer(
