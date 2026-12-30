@@ -25,3 +25,8 @@ See the [profile API and configuration](spec/profiles.md). Runtime qualification
 ## Multi-target decode and dual-clock AHB-Lite transport
 
 See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
+
+
+## Dual-clock AHB-Lite burst and lock forwarding
+
+See the [combined mode API](spec/combinations.md). Runtime qualification is deferred.

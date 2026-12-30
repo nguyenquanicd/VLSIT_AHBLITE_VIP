@@ -1,0 +1,21 @@
+# AHB-Lite · Dual-clock AHB-Lite burst and lock forwarding
+
+## Usage
+
+Use ahblite_async_burst instead of the single-transfer bridge for burst traffic. Wire upstream burst and locked to the new inputs and route dburst and dlocked downstream. Controls are latched alongside the transfer and the adapter inserts BUSY while waiting between beats. Release an indefinite sequence with IDLE. Connect ready_in to the upstream global ready and use a shared reset.
+
+## Integration
+
+The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate.
+
+Use sim/ahblite_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
+
+## Implementation
+
+- [hdl/ahblite_profile.sv](../hdl/ahblite_profile.sv)
+
+See [advanced modes](modes.md), [profile API](profiles.md), [earlier extensions](extensions.md), [responder](responder.md) and [transfer tasks](block_api.md).
+
+## Status
+
+Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.

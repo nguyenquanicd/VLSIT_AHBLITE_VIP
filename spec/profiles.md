@@ -6,7 +6,7 @@ Instantiate ahblite_fabric #(N,AW,DW). Connect request and grant per manager and
 
 ## Integration
 
-The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
+The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate.
 
 Use sim/ahblite_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -24,3 +24,8 @@ Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualificatio
 ## Multi-target decode and dual-clock AHB-Lite transport
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Dual-clock AHB-Lite burst and lock forwarding
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

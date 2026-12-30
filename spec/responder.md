@@ -22,7 +22,7 @@ Tie HREADY to HREADYOUT for a dedicated point-to-point target. Supply data befor
 
 ## Limits
 
-The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff. See [extension API](extensions.md) for details. No qualification results.
+The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -44,3 +44,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Multi-target decode and dual-clock AHB-Lite transport
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Dual-clock AHB-Lite burst and lock forwarding
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

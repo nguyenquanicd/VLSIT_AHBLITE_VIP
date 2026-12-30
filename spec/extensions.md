@@ -6,7 +6,7 @@ Place ahblite_rr_arbiter at the manager side of the integration. Index request, 
 
 ## Integration limits
 
-The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
+The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate.
 
 Use the updated sim/ahblite_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -30,3 +30,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Multi-target decode and dual-clock AHB-Lite transport
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Dual-clock AHB-Lite burst and lock forwarding
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

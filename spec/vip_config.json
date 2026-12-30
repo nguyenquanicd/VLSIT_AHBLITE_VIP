@@ -3,7 +3,7 @@
   "tag": "ahblite",
   "protocol": "AHB-Lite",
   "scope": "Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination",
-  "deferred": "The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.",
+  "deferred": "The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate.",
   "outputs": {
     "hsel": 1,
     "htrans": 2,
@@ -40,5 +40,6 @@
   "role_extension": "AHB-Lite pipelined target, locked bursts and BUSY insertion",
   "extensions": "Round-robin grant and data-phase owner tracking",
   "profile": "Arbitrated multi-manager AHB-Lite fabric",
-  "advanced_modes": "Multi-target decode and dual-clock AHB-Lite transport"
+  "advanced_modes": "Multi-target decode and dual-clock AHB-Lite transport",
+  "combinations": "Dual-clock AHB-Lite burst and lock forwarding"
 }

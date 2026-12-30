@@ -26,7 +26,7 @@ AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture 
 
 Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
 
-**Current limits** — The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
+**Current limits** — The bridge introduces latency and requires both clocks. CDC implementation signoff remains separate.
 
 
 ## Extended profile
@@ -42,3 +42,8 @@ See the [profile API and configuration](spec/profiles.md). Runtime qualification
 ## Multi-target decode and dual-clock AHB-Lite transport
 
 See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
+
+
+## Dual-clock AHB-Lite burst and lock forwarding
+
+See the [combined mode API](spec/combinations.md). Runtime qualification is deferred.
