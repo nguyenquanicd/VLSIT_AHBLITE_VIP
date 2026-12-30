@@ -64,3 +64,10 @@ Runtime qualification remains deferred.
 HREADYOUT is held low while the policy is pending. Write data is sampled 1 ps after the falling edge to let synchronous drive updates settle. A ticket adds a falling-edge synchronization before the programmed delay. Use a half period longer than 1 ps.
 
 See [response policy and reset behavior](spec/responder.md).
+
+
+## Parameterized UVM integration
+
+AW and DW select the address and data widths. Write data and read replies use low-to-high 32-bit words. A narrow access uses the byte lanes selected by the transfer address and size. Connect HREADY to the selected target response.
+
+See [interface types and example](spec/typed_uvm.md).
