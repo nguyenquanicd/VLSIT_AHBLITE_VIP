@@ -195,3 +195,155 @@ module ahblite_async_burst #(parameter int AW=32,DW=32)(
       endcase
     end
 endmodule
+
+// Wide, single-manager simulation port. Data words use physical bus lanes.
+interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
+  timeunit 1ns; timeprecision 1ps;
+  localparam int B=DW/8;
+  logic hsel,hwrite,hmastlock;
+  logic [AW-1:0] haddr;
+  logic [DW-1:0] hwdata;
+  logic [1:0] htrans;
+  logic [2:0] hburst,hsize;
+  logic [3:0] hprot;
+  wire hready,hresp;
+  wire [DW-1:0] hrdata;
+  initial if(AW<1 || AW>64 || DW<8 || DW>1024 || (DW&(DW-1)))
+    $fatal(1,"AHB wide source geometry");
+  clocking mon @(posedge clk);
+    default input #1step;
+    input rst_n,hsel,hready,hresp,htrans,hwrite,haddr,hsize,hburst,
+          hprot,hmastlock,hwdata,hrdata;
+  endclocking
+  function automatic void idle();
+    hsel=0; htrans=0; hwrite=0; hmastlock=0; hwdata=0;
+    haddr=0; hsize=0; hburst=0; hprot=0;
+  endfunction
+  function automatic bit legal(input logic [AW-1:0] addr,
+      input int unsigned size,burst,n);
+    int unsigned bytes,span;
+    bit [64:0] first,limit;
+    if($isunknown(addr) || size>7 || burst>7 || !n || n>1024) return 0;
+    bytes=1<<size; span=bytes*n;
+    if(bytes>B || addr%bytes || span>1024 || (!burst && n!=1) ||
+       (burst>=2 && n!=(4<<((burst-2)/2)))) return 0;
+    first=addr;
+    if(burst>=2 && !burst[0]) first-=first%span;
+    limit=first+span;
+    return limit<=(65'd1<<AW) && first%1024+span<=1024;
+  endfunction
+  function automatic logic [AW-1:0] beat_address(input logic [AW-1:0] addr,
+      input int unsigned size,burst,n,index);
+    int unsigned span;
+    bit [64:0] cursor;
+    span=n<<size; cursor=addr;
+    cursor+=index<<size;
+    if(burst>=2 && !burst[0] && cursor%span<(addr%span)) cursor-=span;
+    return cursor[AW-1:0];
+  endfunction
+
+  longint unsigned cycles_seen;
+  always @(posedge clk) cycles_seen<=cycles_seen+1;
+
+  task automatic issue(input logic [AW-1:0] start_addr,input bit wr,locked,
+      input int unsigned size,burst,input bit [3:0] protection,
+      input int unsigned gaps[$],budget,inout logic [DW-1:0] words[$],
+      output logic responses[$],output int unsigned completed,status);
+    int n;
+    bit done;
+    n=words.size(); status=1; completed=0; responses.delete();
+    if(!legal(start_addr,size,burst,n) || !budget ||
+       (gaps.size() && (gaps.size()!=n || gaps[0]))) return;
+    status=0;
+    fork begin
+      fork
+        begin
+          int next_index,pending;
+          int unsigned busy_left;
+          bit cancel;
+          next_index=0; pending=-1; busy_left=0;
+          @(negedge clk);
+          hsize=size; hburst=burst; hwrite=wr; hprot=protection;
+          while(next_index<n || pending>=0) begin
+            hsel=next_index<n; hmastlock=locked && hsel;
+            htrans=!hsel?0:busy_left?1:next_index?3:2;
+            if(hsel) haddr=beat_address(start_addr,size,burst,n,next_index);
+            if(wr && pending>=0) hwdata=words[pending];
+            cancel=0;
+            forever begin
+              @(posedge clk);
+              if(hready===1) break;
+              if(pending>=0 && hresp===1) begin
+                cancel=1;
+                @(negedge clk); htrans=0; hsel=0; hmastlock=0;
+              end
+            end
+            if(pending>=0) begin
+              responses.push_back(hresp);
+              if(cancel || hresp!==0) begin status=2; break; end
+              if(!wr) words[pending]=hrdata;
+              completed++;
+            end
+            pending=-1;
+            if(next_index<n) begin
+              if(busy_left) busy_left--;
+              else begin
+                pending=next_index++;
+                if(gaps.size() && next_index<n) busy_left=gaps[next_index];
+              end
+            end
+            @(negedge clk);
+          end
+          if(status) @(negedge clk);
+          idle(); done=1;
+        end
+        wait(rst_n!==1);
+        repeat(budget) @(posedge clk);
+      join_any
+      disable fork;
+    end join
+    if(!done) begin status=rst_n===1?3:4; idle(); end
+  endtask
+// Use SINGLE for isolated narrow transfers and INCR for full bus words.
+  // No address phase touches a byte outside the caller's interval.
+  task automatic issue_bytes(input logic [AW-1:0] start_addr,input bit wr,locked,
+      input bit [3:0] protection,input int unsigned budget,inout logic [7:0] bytes[$],
+      output logic responses[$],output int unsigned completed,status);
+    bit [64:0] cursor,limit;
+    longint unsigned started;
+    logic [DW-1:0] chunk[$],word_value;
+    logic codes[$];
+    int unsigned gaps[$],width,sz,n,lane,done;
+    status=1; completed=0; responses.delete();
+    if($isunknown(start_addr) || !budget || !bytes.size()) return;
+    cursor=start_addr; limit=cursor+bytes.size();
+    if(limit>(65'd1<<AW)) return;
+    started=cycles_seen;
+    while(cursor<limit) begin
+      width=1; sz=0;
+      while(width<B && cursor%(2*width)==0 && cursor+2*width<=limit) begin
+        width*=2; sz++;
+      end
+      lane=cursor%B; n=1;
+      if(width==B) begin
+        n=(1024-cursor%1024)/B;
+        if(n>(limit-cursor)/B) n=(limit-cursor)/B;
+      end
+      chunk.delete();
+      for(int i=0;i<n;i++) begin
+        word_value=0;
+        if(wr) for(int j=0;j<width;j++)
+          word_value[(lane+j)*8+:8]=bytes[completed+i*width+j];
+        chunk.push_back(word_value);
+      end
+      if(cycles_seen-started>=budget) begin status=3; return; end
+      issue(cursor[AW-1:0],wr,locked,sz,n==1?0:1,protection,gaps,
+            budget-(cycles_seen-started),chunk,codes,done,status);
+      foreach(codes[i]) responses.push_back(codes[i]);
+      if(!wr) for(int i=0;i<done;i++) for(int j=0;j<width;j++)
+        bytes[completed+i*width+j]=chunk[i][(lane+j)*8+:8];
+      completed+=done*width; cursor+=done*width;
+      if(status) return;
+    end
+  endtask
+endinterface

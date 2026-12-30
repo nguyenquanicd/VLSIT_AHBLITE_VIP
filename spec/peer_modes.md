@@ -19,3 +19,8 @@ See [combined transfers](combinations.md), [advanced modes](modes.md), [profile 
 ## Status
 
 Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](wide_source.md).

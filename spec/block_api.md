@@ -49,3 +49,8 @@ See the [combined mode API](combinations.md). Runtime qualification is deferred.
 ## Wide AHB-Lite targets for shared and asynchronous paths
 
 See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](wide_source.md).

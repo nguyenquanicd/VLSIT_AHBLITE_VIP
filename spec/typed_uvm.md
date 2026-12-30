@@ -17,3 +17,8 @@ endfunction
 ~~~
 
 The example is a compilation reference. Runtime qualification is deferred.
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](wide_source.md).

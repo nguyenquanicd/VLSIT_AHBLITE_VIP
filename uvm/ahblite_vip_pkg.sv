@@ -12,4 +12,5 @@ package ahblite_vip_pkg;
   `include "ahblite_seq.svh"
   `include "ahblite_library.svh"
   `include "ahblite_responder.svh"
+`include "ahblite_wide.svh"
 endpackage

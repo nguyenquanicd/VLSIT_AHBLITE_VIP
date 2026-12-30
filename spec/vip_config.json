@@ -42,7 +42,7 @@
   "profile": "Arbitrated multi-manager AHB-Lite fabric",
   "advanced_modes": "Multi-target decode and dual-clock AHB-Lite transport",
   "combinations": "Dual-clock AHB-Lite burst and lock forwarding",
-  "peer_features": "Wide AHB-Lite targets for shared and asynchronous paths",
+  "peer_features": "Wide AHB-Lite source, monitor and target with pipelined bursts and byte ranges",
   "peer_constraints": "Select AW 1\u201364 and power-of-two DW 8\u20131024, consistent with the connected bridge.",
   "decoder": "AHB address and data phase correlation",
   "decoder_config": "Connect the bus-level HREADY signal to include upstream stalls.",
@@ -71,5 +71,7 @@
   ],
   "monitor_extension": "Burst progression and error timing",
   "responder_api": "reply_to",
-  "responder_policy": "Reactive data phase"
+  "responder_policy": "Reactive data phase",
+  "wide_agent": "ahblite_wide_agent",
+  "wide_sequence": "ahblite_wide_seq"
 }

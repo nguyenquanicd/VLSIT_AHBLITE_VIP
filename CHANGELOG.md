@@ -71,3 +71,8 @@ See [response policy and reset behavior](spec/responder.md).
 AW and DW select the address and data widths. Write data and read replies use low-to-high 32-bit words. A narrow access uses the byte lanes selected by the transfer address and size. Connect HREADY to the selected target response.
 
 See [interface types and example](spec/typed_uvm.md).
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](spec/wide_source.md).

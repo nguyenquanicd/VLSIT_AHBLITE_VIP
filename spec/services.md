@@ -26,3 +26,8 @@ Each service uses the existing active driver's hooks and watchdog. Configure all
 
 
 Runtime qualification remains deferred.
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](wide_source.md).

@@ -39,3 +39,8 @@ Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualificatio
 ## Burst progression and error timing
 
 Accepted beats carry zero-based beat_index and busy_before. BUSY counts accepted BUSY cycles before a sequential beat. The decoder follows increment and wrap addresses, transfer size, direction and burst code. It flags misalignment, sequential discontinuities, 1 KiB crossings and malformed two-cycle error responses. A new NONSEQ opens a new context.
+
+
+## Wide manager port
+
+See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
