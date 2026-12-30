@@ -22,7 +22,7 @@ Tie HREADY to HREADYOUT for a dedicated point-to-point target. Supply data befor
 
 ## Limits
 
-One downstream target per fabric. Address decoding and any clock crossing belong in the system. See [extension API](extensions.md) for details. No qualification results.
+The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -39,3 +39,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Arbitrated multi-manager AHB-Lite fabric
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Multi-target decode and dual-clock AHB-Lite transport
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

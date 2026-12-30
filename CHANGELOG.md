@@ -20,3 +20,8 @@ Round-robin grant and data-phase owner tracking. See [integration notes](spec/ex
 ## Arbitrated multi-manager AHB-Lite fabric
 
 See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.
+
+
+## Multi-target decode and dual-clock AHB-Lite transport
+
+See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.

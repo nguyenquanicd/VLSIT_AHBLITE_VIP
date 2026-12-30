@@ -6,7 +6,7 @@ Instantiate ahblite_fabric #(N,AW,DW). Connect request and grant per manager and
 
 ## Integration
 
-One downstream target per fabric. Address decoding and any clock crossing belong in the system.
+The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
 
 Use sim/ahblite_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -19,3 +19,8 @@ See [earlier extensions](extensions.md), [responder](responder.md) and [transfer
 ## Status
 
 Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Multi-target decode and dual-clock AHB-Lite transport
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

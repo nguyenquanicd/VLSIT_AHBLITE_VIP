@@ -6,7 +6,7 @@ Place ahblite_rr_arbiter at the manager side of the integration. Index request, 
 
 ## Integration limits
 
-One downstream target per fabric. Address decoding and any clock crossing belong in the system.
+The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
 
 Use the updated sim/ahblite_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -25,3 +25,8 @@ Design reference — Arm IHI 0033, single-manager AHB-Lite. Development source o
 ## Arbitrated multi-manager AHB-Lite fabric
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Multi-target decode and dual-clock AHB-Lite transport
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

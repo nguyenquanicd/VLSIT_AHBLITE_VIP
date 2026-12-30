@@ -1,0 +1,21 @@
+# AHB-Lite · Multi-target decode and dual-clock AHB-Lite transport
+
+## Usage
+
+Connect ahblite_targets downstream of ahblite_fabric. Use base and mask per region. Miss and overlap return two-cycle ERROR. For independent clocks connect ahblite_async_target as a target, with ready_in driven by the global HREADY. Wire downstream HBURST to SINGLE and HMASTLOCK low. Reset both domains together.
+
+## Integration
+
+The asynchronous adapter serializes beats into independent NONSEQ transfers. Use a common clock path when burst and lock identity must survive. This simulation bridge is outside physical CDC signoff.
+
+Use sim/ahblite_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
+
+## Implementation
+
+- [hdl/ahblite_profile.sv](../hdl/ahblite_profile.sv)
+
+See [profile API](profiles.md), [earlier extensions](extensions.md), [responder](responder.md) and [transfer tasks](block_api.md).
+
+## Status
+
+Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
