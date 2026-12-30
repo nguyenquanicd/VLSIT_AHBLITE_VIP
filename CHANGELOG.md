@@ -57,3 +57,10 @@ See [multi-step UVM operations](spec/services.md) for command fields and an exam
 Accepted beats carry zero-based beat_index and busy_before. BUSY counts accepted BUSY cycles before a sequential beat. The decoder follows increment and wrap addresses, transfer size, direction and burst code. It flags misalignment, sequential discontinuities, 1 KiB crossings and malformed two-cycle error responses. A new NONSEQ opens a new context.
 
 Runtime qualification remains deferred.
+
+
+## Reactive data phase
+
+HREADYOUT is held low while the policy is pending. Write data is sampled 1 ps after the falling edge to let synchronous drive updates settle. A ticket adds a falling-edge synchronization before the programmed delay. Use a half period longer than 1 ps.
+
+See [response policy and reset behavior](spec/responder.md).

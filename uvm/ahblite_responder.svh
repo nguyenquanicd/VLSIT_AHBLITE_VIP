@@ -13,8 +13,14 @@ class ahblite_responder extends uvm_component;
       `uvm_fatal("VIF","Missing ahblite_responder_if")
   endfunction
   task post(ahblite_responder_pkg::packet response);
-    vif.replies.put(response);
+    ahblite_responder_pkg::packet snapshot;
+    if(response==null) `uvm_fatal("REPLY","Null policy packet")
+    snapshot=new response;
+    vif.replies.put(snapshot);
   endtask
+  function bit reply_to(ahblite_responder_pkg::packet request,response);
+    return vif.reply_to(request,response);
+  endfunction
   task run_phase(uvm_phase phase);
     ahblite_responder_pkg::packet p;
     fork
