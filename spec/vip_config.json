@@ -3,7 +3,7 @@
   "tag": "ahblite",
   "protocol": "AHB-Lite",
   "scope": "Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination",
-  "deferred": "Single manager. Arbitration belongs to an external interconnect.",
+  "deferred": "The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals.",
   "outputs": {
     "hsel": 1,
     "htrans": 2,
@@ -37,5 +37,6 @@
     "opt_prot": "3"
   },
   "responder": "AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture and two-cycle ERROR",
-  "role_extension": "AHB-Lite pipelined target, locked bursts and BUSY insertion"
+  "role_extension": "AHB-Lite pipelined target, locked bursts and BUSY insertion",
+  "extensions": "Round-robin grant and data-phase owner tracking"
 }

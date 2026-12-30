@@ -10,3 +10,8 @@ Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protecti
 ## Responder extension
 
 AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture and two-cycle ERROR. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+## Unreleased extended profile
+
+Round-robin grant and data-phase owner tracking. See [integration notes](spec/extensions.md).

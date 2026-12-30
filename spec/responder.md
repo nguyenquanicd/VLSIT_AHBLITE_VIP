@@ -22,11 +22,15 @@ Tie HREADY to HREADYOUT for a dedicated point-to-point target. Supply data befor
 
 ## Limits
 
-AHB-Lite is a single-manager profile. No multi-manager arbiter. This source has no qualification evidence. It is stimulus and observation infrastructure. An external independent RTL implementation remains necessary for qualification.
-
+The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
 Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
 
 Use standalone interface tasks only with the corresponding driver quiescent, reset released and an external timeout. Do not run a second service loop on the same pins.
+
+
+## Extended profile
+
+[Round-robin grant and data-phase owner tracking](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
