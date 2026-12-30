@@ -1,0 +1,31 @@
+{
+  "id": "003",
+  "tag": "ahblite",
+  "protocol": "AHB-Lite",
+  "scope": "Single NONSEQ 32-bit read/write with wait states",
+  "deferred": "Pipelined bursts, locks, narrow transfers",
+  "outputs": {
+    "hsel": 1,
+    "htrans": 2,
+    "haddr": 32,
+    "hwrite": 1,
+    "hsize": 3,
+    "hburst": 3,
+    "hwdata": 32,
+    "hprot": 4
+  },
+  "inputs": {
+    "hready": 1,
+    "hresp": 1,
+    "hrdata": 32
+  },
+  "request": {
+    "addr": 32,
+    "data": 32,
+    "write": 1
+  },
+  "qualification": "NOT_RUN",
+  "approved_gates": [],
+  "schema": "vlsit_preview/1",
+  "status": "UNQUALIFIED"
+}

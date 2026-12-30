@@ -1,0 +1,11 @@
++incdir+uvm
++incdir+uvm/seq
++incdir+hdl
+hdl/ahblite_chk_pkg.sv
+hdl/ahblite_checker.sv
+hdl/ahblite_if.sv
+uvm/ahblite_vip_pkg.sv
+selftest/tests/ahblite_item_test.sv
++incdir+selftest
+selftest/ahblite_st_pkg.sv
+selftest/ahblite_st_tb_top.sv
