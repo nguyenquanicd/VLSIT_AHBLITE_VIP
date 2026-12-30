@@ -54,3 +54,7 @@ See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred
 ## Wide manager port
 
 See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
+
+## UVM register layer
+
+See [wide register access](registers.md) for map geometry, byte enables and error handling.

@@ -79,3 +79,7 @@ See [interface types and example](spec/typed_uvm.md).
 ## Wide manager port
 
 See [pipelined bursts, exact byte ranges and passive records](spec/wide_source.md).
+
+## UVM register layer
+
+See [wide register access](spec/registers.md) for map geometry, byte enables and error handling.

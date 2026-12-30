@@ -304,7 +304,40 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
     end join
     if(!done) begin status=rst_n===1?3:4; idle(); end
   endtask
-// Use SINGLE for isolated narrow transfers and INCR for full bus words.
+  // Mask and payload refer to physical lanes of one bus word.
+  // Emit only enabled runs, retaining the original deadline across runs.
+  task automatic issue_masked_write(input logic [AW-1:0] address,
+      input logic [DW-1:0] payload,input logic [B-1:0] mask,
+      input bit locked,input bit [3:0] protection,input int unsigned budget,
+      output logic responses[$],output int unsigned completed,status);
+    logic [7:0] bytes[$];
+    logic codes[$];
+    longint unsigned started;
+    bit [64:0] base_addr;
+    int unsigned first,lane,done;
+    completed=0; status=1; responses.delete();
+    if(!budget || !mask || $isunknown({address,mask})) return;
+    base_addr=address-address%B;
+    for(int i=0;i<B;i++) if(mask[i] &&
+       (base_addr+i<address || base_addr+i>=(65'd1<<AW))) return;
+    started=cycles_seen;
+    lane=0;
+    while(lane<B) begin
+      if(!mask[lane]) begin lane++; continue; end
+      first=lane; bytes.delete();
+      while(lane<B && mask[lane]) begin
+        bytes.push_back(payload[8*lane+:8]); lane++;
+      end
+      if(cycles_seen-started>=budget) begin status=3; return; end
+      issue_bytes(base_addr+first,1,locked,protection,budget-(cycles_seen-started),
+                  bytes,codes,done,status);
+      completed+=done;
+      foreach(codes[i]) responses.push_back(codes[i]);
+      if(status) return;
+    end
+  endtask
+
+  // Use SINGLE for isolated narrow transfers and INCR for full bus words.
   // No address phase touches a byte outside the caller's interval.
   task automatic issue_bytes(input logic [AW-1:0] start_addr,input bit wr,locked,
       input bit [3:0] protection,input int unsigned budget,inout logic [7:0] bytes[$],

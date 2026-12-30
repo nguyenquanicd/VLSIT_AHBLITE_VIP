@@ -7,7 +7,8 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
   bit [3:0] protection;
   int unsigned size=$clog2(DW/8),burst,gaps[$],budget=200000;
   logic [DW-1:0] words[$];
-  bit byte_mode;
+  bit byte_mode,masked_write;
+  logic [DW/8-1:0] write_mask;
   logic [7:0] bytes[$];
   logic responses[$];
   int unsigned completed,status;
@@ -21,13 +22,15 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     start_addr=src.start_addr; wr=src.wr; locked=src.locked;
     protection=src.protection; size=src.size; burst=src.burst;
     gaps=src.gaps; budget=src.budget; words=src.words;
+    masked_write=src.masked_write; write_mask=src.write_mask;
     byte_mode=src.byte_mode; bytes=src.bytes;
     responses=src.responses; completed=src.completed; status=src.status;
   endfunction
   virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
     self_t other;
     if(!$cast(other,rhs) || other==null) return 0;
-    return byte_mode==other.byte_mode && bytes===other.bytes &&
+    return masked_write==other.masked_write && (!masked_write || write_mask===other.write_mask) &&
+           byte_mode==other.byte_mode && bytes===other.bytes &&
            start_addr===other.start_addr && wr==other.wr && locked==other.locked &&
            protection==other.protection && size==other.size && burst==other.burst &&
            gaps===other.gaps && budget==other.budget && words===other.words &&
@@ -60,7 +63,12 @@ class ahblite_wide_driver #(int AW=32,DW=32) extends uvm_driver #(ahblite_wide_i
     vif.idle();
     forever begin
       seq_item_port.get_next_item(req);
-      if(req.byte_mode)
+      if(req.masked_write) begin
+        req.responses.delete(); req.completed=0; req.status=1;
+        if(req.wr && !req.byte_mode && req.words.size()==1)
+          vif.issue_masked_write(req.start_addr,req.words[0],req.write_mask,req.locked,
+                                 req.protection,req.budget,req.responses,req.completed,req.status);
+      end else if(req.byte_mode)
         vif.issue_bytes(req.start_addr,req.wr,req.locked,req.protection,req.budget,
                         req.bytes,req.responses,req.completed,req.status);
       else vif.issue(req.start_addr,req.wr,req.locked,req.size,req.burst,req.protection,
@@ -169,5 +177,82 @@ class ahblite_wide_agent #(int AW=32,DW=32) extends uvm_agent;
   endfunction
   function void connect_phase(uvm_phase phase);
     if(driver!=null) driver.seq_item_port.connect(sequencer.seq_item_export);
+  endfunction
+endclass
+
+// Register-map bytes occupy the low bits of rw.data and rw.byte_en.
+// Translate them to physical bus lanes before giving ownership to the driver.
+class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) extends uvm_reg_adapter;
+  typedef ahblite_wide_reg_adapter #(AW,DW,MAP_BYTES) self_t;
+  typedef ahblite_wide_item #(AW,DW) item_t;
+  `uvm_object_param_utils(self_t)
+  localparam int B=DW/8,SIZE=$clog2(MAP_BYTES);
+  int unsigned budget=200000;
+  bit [3:0] protection=4'b0011;
+  function new(string name="ahblite_wide_reg_adapter");
+    super.new(name);
+    supports_byte_enable=1; provides_responses=0;
+    if(MAP_BYTES<1 || MAP_BYTES>B || (MAP_BYTES&(MAP_BYTES-1)) ||
+       MAP_BYTES*8>$bits(uvm_reg_data_t) || AW<SIZE)
+      `uvm_fatal("RAL_WIDTH","Invalid register map width")
+  endfunction
+
+  virtual function uvm_sequence_item reg2bus(const ref uvm_reg_bus_op rw);
+    item_t q;
+
+    int lane;
+    bit wr;
+    logic [DW-1:0] value;
+    logic [B-1:0] mask;
+    if((rw.addr>>AW)!=0 || rw.addr%MAP_BYTES || rw.n_bits>MAP_BYTES*8 || !budget) begin
+      `uvm_fatal("RAL_MAP","Check map alignment, address range, data width and cycle budget")
+      return null;
+    end
+    q=item_t::type_id::create("reg_access"); q.budget=budget;
+    lane=rw.addr%B; wr=rw.kind inside {UVM_WRITE,UVM_BURST_WRITE}; mask='0; value='0;
+    for(int i=0;i<MAP_BYTES;i++) begin
+      mask[lane+i]=!wr || rw.byte_en[i];
+      if(wr && mask[lane+i]) value[8*(lane+i)+:8]=rw.data[8*i+:8];
+    end
+    if(!mask) begin
+      `uvm_fatal("RAL_MASK","No enabled lane in register write")
+      return null;
+    end
+    q.start_addr=rw.addr; q.wr=wr; q.size=SIZE; q.protection=protection;
+    q.words.push_back(value);
+    q.masked_write=wr; q.write_mask=mask;
+    return q;
+  endfunction
+
+  virtual function void bus2reg(uvm_sequence_item bus_item,ref uvm_reg_bus_op rw);
+    item_t q;
+
+    bit wr,ok;
+    int lane;
+    logic [DW-1:0] value;
+    logic [B-1:0] mask;
+    rw.status=UVM_NOT_OK; rw.data='0; rw.byte_en='0;
+    if(!$cast(q,bus_item) || q==null) begin
+      `uvm_error("RAL_ITEM","Unexpected register bus transaction")
+      return;
+    end
+    mask='0; value='0; ok=0;
+    if(q.byte_mode || q.words.size()!=1 || q.size!=SIZE || q.burst!=0 ||
+       q.masked_write!=q.wr) return;
+    rw.addr=q.start_addr; wr=q.wr; value=q.words[0];
+    if(wr) mask=q.write_mask;
+    ok=q.completed==(wr?$countones(mask):1) && q.responses.size()!=0;
+    foreach(q.responses[i]) if(q.responses[i]!==0) ok=0;
+    if(rw.addr%MAP_BYTES) return;
+    lane=rw.addr%B; rw.n_bits=8*MAP_BYTES; rw.kind=wr?UVM_WRITE:UVM_READ;
+    if(q.status!=0 || !ok || (wr && $isunknown(mask))) return;
+    rw.status=UVM_IS_OK;
+    for(int i=0;i<MAP_BYTES;i++) begin
+      rw.byte_en[i]=!wr || mask[lane+i];
+      if(rw.byte_en[i]) begin
+        rw.data[8*i+:8]=value[8*(lane+i)+:8];
+        if($isunknown(value[8*(lane+i)+:8])) rw.status=UVM_HAS_X;
+      end
+    end
   endfunction
 endclass
