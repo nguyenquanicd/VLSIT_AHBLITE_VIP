@@ -1,4 +1,4 @@
-module ahblite_checker(
+interface ahblite_checker(
   input logic clk,
   input logic rst_n,
   input logic hsel,
@@ -19,4 +19,4 @@ module ahblite_checker(
     !hready && !hresp && htrans[1] |=> $stable({haddr,hsize,hwrite})) else $error(ahblite_chk_pkg::CHECK_ID);
   c_ahblite_activity: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
     hready && (hsel && htrans[1] || data_phase));
-endmodule
+endinterface
