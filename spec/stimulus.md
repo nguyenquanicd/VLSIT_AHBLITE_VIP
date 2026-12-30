@@ -42,3 +42,8 @@ Observed fields include write_en, burst, size, locked, response, waits. These ar
 - [uvm/ahblite_monitor.svh](../uvm/ahblite_monitor.svh)
 - [uvm/ahblite_vip_pkg.sv](../uvm/ahblite_vip_pkg.sv)
 - [uvm/seq/ahblite_library.svh](../uvm/seq/ahblite_library.svh)
+
+
+## Sequenced operations
+
+See [multi-step UVM operations](services.md) for command fields and an example.

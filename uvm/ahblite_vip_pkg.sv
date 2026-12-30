@@ -4,6 +4,7 @@ package ahblite_vip_pkg;
   `include "uvm_macros.svh"
   `include "ahblite_item.svh"
   `include "ahblite_cfg.svh"
+  `include "ahblite_services.svh"
   `include "ahblite_driver.svh"
   `include "ahblite_monitor.svh"
   `include "ahblite_coverage.svh"

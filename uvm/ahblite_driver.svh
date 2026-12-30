@@ -8,6 +8,7 @@ class ahblite_driver extends uvm_driver #(ahblite_item);
   virtual function void post_drive(ahblite_item item);
   endfunction
   task run_phase(uvm_phase phase);
+    ahblite_service_item service;
     bit done,reset_seen;
     cfg.vif.idle();
     forever begin
@@ -28,7 +29,8 @@ class ahblite_driver extends uvm_driver #(ahblite_item);
                 cfg.vif.hsel=1; cfg.vif.htrans=2; cfg.vif.hsize=3;
                 cfg.vif.tick();
                 cfg.vif.idle();
-              end else if(req.extended_mode)
+              end else if($cast(service,req)) service.execute(cfg.vif);
+              else if(req.extended_mode)
                 cfg.vif.transfer_block(req.locked, req.opt_addr, req.opt_write, req.opt_size, req.opt_burst, req.opt_prot,
                                        req.words,req.masks,req.responses,req.status);
               else cfg.vif.transfer(req.addr, req.data, req.write, req.result);

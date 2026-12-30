@@ -64,5 +64,9 @@
     "response",
     "waits"
   ],
-  "injection": "OVERSIZE"
+  "injection": "OVERSIZE",
+  "service_sequences": [
+    "ahblite_byte_span_seq",
+    "ahblite_chain_seq"
+  ]
 }

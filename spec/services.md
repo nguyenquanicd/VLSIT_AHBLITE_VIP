@@ -1,0 +1,28 @@
+# AHBLITE sequenced operations
+
+Single transfers use the largest naturally aligned size that fits. The byte queue is little endian. Check p_completed after a fault. Lock applies per single transfer.
+
+## Example inside a UVM task
+
+```systemverilog
+ahblite_byte_span_seq s = new();
+s.command.p_wr=0;
+s.command.p_start_addr=1023;
+s.command.p_bytes='{0,0,0,0};
+s.start(agent.sequencer);
+```
+
+[Service commands](../uvm/ahblite_services.svh)
+
+| Sequence | Inputs | In/out | Outputs |
+|---|---|---|---|
+| ahblite_byte_span_seq | p_wr, p_locked, p_protection, p_start_addr | p_bytes | p_completed, p_status |
+
+## Dependent operations
+
+Queue distinct ahblite_item instances or the corresponding command classes (replace the final _seq with _cmd) in ahblite_chain_seq.requests. The sequence locks the sequencer, clones each request and stores the completed copy in results. Override prepare_step to consume earlier results before sending the next request. first_error is zero based and defaults to −1. Set stop_on_error to zero to continue after a device error. Reset or watchdog abort always stops the chain.
+
+Each service uses the existing active driver's hooks and watchdog. Configure all arguments explicitly. Use command.completion and command.status first. Output and in/out arguments may be stale after cancellation. Inspect protocol fields for device outcomes. Sequencer ownership does not imply a continuous chip select or a bus lock.
+
+
+Runtime qualification remains deferred.
