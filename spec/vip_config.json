@@ -2,8 +2,8 @@
   "id": "003",
   "tag": "ahblite",
   "protocol": "AHB-Lite",
-  "scope": "Single NONSEQ 32-bit read/write with wait states",
-  "deferred": "Pipelined bursts, locks, narrow transfers",
+  "scope": "Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination",
+  "deferred": "No BUSY insertion, locked sequences or multi-master arbitration",
   "outputs": {
     "hsel": 1,
     "htrans": 2,
@@ -27,5 +27,13 @@
   "qualification": "NOT_RUN",
   "approved_gates": [],
   "schema": "vlsit_preview/1",
-  "status": "UNQUALIFIED"
+  "status": "UNQUALIFIED",
+  "reference": "Arm IHI 0033, AHB-Lite",
+  "block_options": {
+    "opt_addr": "0",
+    "opt_write": "0",
+    "opt_size": "2",
+    "opt_burst": "1",
+    "opt_prot": "3"
+  }
 }

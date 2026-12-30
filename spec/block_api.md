@@ -1,0 +1,19 @@
+# AHB-Lite block API
+
+Pipelined SINGLE, INCR, WRAP4/8/16 and INCR4/8/16 with narrow accesses, protection and error termination. Reference profile — Arm IHI 0033, AHB-Lite.
+
+Create a ahblite_seq and assign transaction = ahblite_item::type_id::create("request") on that sequence. Set transaction.extended_mode to 1. Fill transaction.words and optional masks using push_back before starting on the active sequencer. Each entry is a 32-bit four-state value. Set the scalar options explicitly as needed. These options are independent of the original single-request fields.
+
+One bus-lane-aligned word per beat. Use HBURST encodings 0–7 and HSIZE 0–2. Reads replace words. Responses hold HRESP in order.
+
+| Transaction field | Initial value |
+|---|---|
+| opt_addr | 0 |
+| opt_write | 0 |
+| opt_size | 2 |
+| opt_burst | 1 |
+| opt_prot | 3 |
+
+Status 0 indicates task completion, 1 rejects an invalid option or length, 2 reports a bus or frame error, 3 reports busy or arbitration loss, and 4 reports reset or watchdog expiry. Inspect responses and words after the sequence finishes. A partial result following reset is invalid. Increase cfg.max_cycles for long transfers.
+
+Deferred scope — No BUSY insertion, locked sequences or multi-master arbitration. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.

@@ -42,4 +42,5 @@ interface ahblite_if(input logic clk, rst_n);
     input rst_n, hsel, htrans, haddr, hwrite, hsize, hburst, hwdata, hprot, hready, hresp, hrdata;
   endclocking
   ahblite_checker u_checker (.*);
+  `include "ahblite_block.svh"
 endinterface
