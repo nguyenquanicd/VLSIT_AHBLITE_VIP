@@ -26,9 +26,14 @@ AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture 
 
 Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
 
-**Current limits** — The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals.
+**Current limits** — One downstream target per fabric. Address decoding and any clock crossing belong in the system.
 
 
 ## Extended profile
 
 [Round-robin grant and data-phase owner tracking](spec/extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Arbitrated multi-manager AHB-Lite fabric
+
+See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.

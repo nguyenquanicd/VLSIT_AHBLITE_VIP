@@ -15,3 +15,8 @@ AHB-Lite target with address/data pipeline, BUSY suppression, HMASTLOCK capture 
 ## Unreleased extended profile
 
 Round-robin grant and data-phase owner tracking. See [integration notes](spec/extensions.md).
+
+
+## Arbitrated multi-manager AHB-Lite fabric
+
+See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.

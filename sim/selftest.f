@@ -6,6 +6,7 @@ hdl/ahblite_checker.sv
 hdl/ahblite_if.sv
 hdl/ahblite_responder_if.sv
 hdl/ahblite_advanced.sv
+hdl/ahblite_profile.sv
 uvm/ahblite_vip_pkg.sv
 selftest/tests/ahblite_item_test.sv
 +incdir+selftest

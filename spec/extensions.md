@@ -6,7 +6,7 @@ Place ahblite_rr_arbiter at the manager side of the integration. Index request, 
 
 ## Integration limits
 
-The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals.
+One downstream target per fabric. Address decoding and any clock crossing belong in the system.
 
 Use the updated sim/ahblite_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -20,3 +20,8 @@ Use the updated sim/ahblite_vip.f from the repository root with UVM compiled fir
 ## Reference and evidence
 
 Design reference — Arm IHI 0033, single-manager AHB-Lite. Development source only. Simulation, conformance, coverage, mutation and independent RTL qualification are NOT_RUN. Never substitute these stimulus utilities for a separately sourced RTL DUT.
+
+
+## Arbitrated multi-manager AHB-Lite fabric
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

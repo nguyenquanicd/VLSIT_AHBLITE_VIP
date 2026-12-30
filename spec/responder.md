@@ -22,7 +22,7 @@ Tie HREADY to HREADYOUT for a dedicated point-to-point target. Supply data befor
 
 ## Limits
 
-The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals. See [extension API](extensions.md) for details. No qualification results.
+One downstream target per fabric. Address decoding and any clock crossing belong in the system. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -34,3 +34,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Extended profile
 
 [Round-robin grant and data-phase owner tracking](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Arbitrated multi-manager AHB-Lite fabric
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

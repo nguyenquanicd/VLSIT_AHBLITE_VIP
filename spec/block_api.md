@@ -23,9 +23,14 @@ The initial single-role scope is extended below. This is an unqualified source e
 
 AHB-Lite pipelined target, locked bursts and BUSY insertion. Set item.locked and configure busy_cycles on the initiator interface. BUSY cycles are inserted between beats only.
 
-The AHB-Lite wire interface remains single-manager. The interconnect must multiplex the selected signals. See [responder usage](responder.md).
+One downstream target per fabric. Address decoding and any clock crossing belong in the system. See [responder usage](responder.md).
 
 
 ## Extended profile
 
 [Round-robin grant and data-phase owner tracking](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Arbitrated multi-manager AHB-Lite fabric
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

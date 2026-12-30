@@ -1,0 +1,21 @@
+# AHB-Lite · Arbitrated multi-manager AHB-Lite fabric
+
+## Usage
+
+Instantiate ahblite_fabric #(N,AW,DW). Connect request and grant per manager and return HREADY, HRESP and HRDATA from the downstream target. Hold address controls during waits. Write data follows the previous owner. Use locked and burst_active to retain ownership.
+
+## Integration
+
+One downstream target per fabric. Address decoding and any clock crossing belong in the system.
+
+Use sim/ahblite_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
+
+## Implementation
+
+- [hdl/ahblite_profile.sv](../hdl/ahblite_profile.sv)
+
+See [earlier extensions](extensions.md), [responder](responder.md) and [transfer tasks](block_api.md).
+
+## Status
+
+Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
