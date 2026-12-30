@@ -45,5 +45,24 @@
   "peer_features": "Wide AHB-Lite targets for shared and asynchronous paths",
   "peer_constraints": "Select AW 1\u201364 and power-of-two DW 8\u20131024, consistent with the connected bridge.",
   "decoder": "AHB address and data phase correlation",
-  "decoder_config": "Connect the bus-level HREADY signal to include upstream stalls."
+  "decoder_config": "Connect the bus-level HREADY signal to include upstream stalls.",
+  "stimulus_classes": [
+    "ahblite_block_seq",
+    "ahblite_read_seq",
+    "ahblite_write_seq",
+    "ahblite_wrap_seq",
+    "ahblite_increment_seq",
+    "ahblite_locked_seq",
+    "ahblite_single_seq",
+    "ahblite_error_seq"
+  ],
+  "observed_coverpoints": [
+    "write_en",
+    "burst",
+    "size",
+    "locked",
+    "response",
+    "waits"
+  ],
+  "injection": "OVERSIZE"
 }

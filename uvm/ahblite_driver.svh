@@ -22,7 +22,13 @@ class ahblite_driver extends uvm_driver #(ahblite_item);
           do cfg.vif.tick(); while(cfg.vif.rst_n!==1);
           fork
             begin
-              if(req.extended_mode)
+              if(req.inj!=ahblite_item::NO_FAULT) begin
+                cfg.vif.idle();
+                req.exp_chk_id=ahblite_chk_pkg::FAULT_ID;
+                cfg.vif.hsel=1; cfg.vif.htrans=2; cfg.vif.hsize=3;
+                cfg.vif.tick();
+                cfg.vif.idle();
+              end else if(req.extended_mode)
                 cfg.vif.transfer_block(req.locked, req.opt_addr, req.opt_write, req.opt_size, req.opt_burst, req.opt_prot,
                                        req.words,req.masks,req.responses,req.status);
               else cfg.vif.transfer(req.addr, req.data, req.write, req.result);

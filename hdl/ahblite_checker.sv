@@ -19,4 +19,8 @@ interface ahblite_checker(
     !hready && !hresp && htrans[1] |=> $stable({haddr,hsize,hwrite})) else $error(ahblite_chk_pkg::CHECK_ID);
   c_ahblite_activity: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
     hready && (hsel && htrans[1] || data_phase));
-endinterface
+  a_ahblite_002: assert property (@(posedge clk) disable iff (rst_n!==1'b1)
+     (hsel && htrans[1]) |-> (hsize<=2)) else $error(ahblite_chk_pkg::FAULT_ID);
+   c_ahblite_fault_condition: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
+     (hsel && htrans[1]));
+ endinterface
