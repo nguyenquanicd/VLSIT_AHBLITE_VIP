@@ -44,3 +44,7 @@ Accepted beats carry zero-based beat_index and busy_before. BUSY counts accepted
 ## Wide manager port
 
 See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
+
+## Explicit prediction
+
+See [passive register prediction](prediction.md) for wide monitor connections, byte handling and error filtering.
