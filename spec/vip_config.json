@@ -41,5 +41,7 @@
   "extensions": "Round-robin grant and data-phase owner tracking",
   "profile": "Arbitrated multi-manager AHB-Lite fabric",
   "advanced_modes": "Multi-target decode and dual-clock AHB-Lite transport",
-  "combinations": "Dual-clock AHB-Lite burst and lock forwarding"
+  "combinations": "Dual-clock AHB-Lite burst and lock forwarding",
+  "peer_features": "Wide AHB-Lite targets for shared and asynchronous paths",
+  "peer_constraints": "Select AW 1\u201364 and power-of-two DW 8\u20131024, consistent with the connected bridge."
 }

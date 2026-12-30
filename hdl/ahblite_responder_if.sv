@@ -19,11 +19,11 @@ package ahblite_responder_pkg;
   endclass
 endpackage
 
-interface ahblite_responder_if  (
+interface ahblite_responder_if #(parameter int AW=32,DW=32) (
   input logic clk,rst_n,
   input logic hsel,hready,hwrite,hmastlock,input logic [1:0] htrans,
   input logic [2:0] hsize,hburst,input logic [3:0] hprot,
-  input logic [31:0] haddr,hwdata,output logic hreadyout,hresp,output logic [31:0] hrdata
+  input logic [AW-1:0] haddr,input logic [DW-1:0] hwdata,output logic hreadyout,hresp,output logic [DW-1:0] hrdata
 );
   timeunit 1ns; timeprecision 1ps;
   import ahblite_responder_pkg::*;
@@ -43,17 +43,21 @@ interface ahblite_responder_if  (
     hreadyout=1; hresp=0; hrdata=0;
   endtask
 
+  initial if(AW<1 || AW>64 || DW<8 || DW>1024 || DW&(DW-1))
+    $fatal(1,"AHB target parameters");
   task automatic respond();
     packet q,r;
     @(posedge clk);
     forever begin
       if(hsel && hready && htrans[1]) begin
-        q=new(); q.address=haddr; q.write=hwrite; q.meta={hmastlock,hprot,hburst,hsize,htrans};
+        q=new(); q.count=1<<hsize; q.address=haddr; q.write=hwrite; q.meta={hmastlock,hprot,hburst,hsize,htrans};
         @(negedge clk); hreadyout=0;
-        if(q.write) q.data.push_back(hwdata);
+        if(q.write) for(int i=0;i<DW;i+=32) q.data.push_back(hwdata>>i);
         requests.put(q); next_reply(r);
         repeat(r.delay_cycles) @(negedge clk);
-        hrdata=r.word(0); hresp=r.code[0];
+        hrdata=0;
+        for(int i=0;i<DW;i+=32) hrdata|=DW'(r.word(i/32))<<i;
+        hresp=r.code[0];
         if(hresp) @(negedge clk);
         hreadyout=1;
         @(posedge clk);

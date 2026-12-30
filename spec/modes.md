@@ -24,3 +24,8 @@ Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualificatio
 ## Dual-clock AHB-Lite burst and lock forwarding
 
 See the [combined mode API](combinations.md). Runtime qualification is deferred.
+
+
+## Wide AHB-Lite targets for shared and asynchronous paths
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.

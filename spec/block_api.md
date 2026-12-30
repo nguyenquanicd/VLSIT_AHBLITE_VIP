@@ -44,3 +44,8 @@ See the [advanced mode API and configuration](modes.md). Runtime qualification i
 ## Dual-clock AHB-Lite burst and lock forwarding
 
 See the [combined mode API](combinations.md). Runtime qualification is deferred.
+
+
+## Wide AHB-Lite targets for shared and asynchronous paths
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.

@@ -19,3 +19,8 @@ See [advanced modes](modes.md), [profile API](profiles.md), [earlier extensions]
 ## Status
 
 Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Wide AHB-Lite targets for shared and asynchronous paths
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
