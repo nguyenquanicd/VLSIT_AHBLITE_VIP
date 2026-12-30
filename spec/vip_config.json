@@ -68,5 +68,6 @@
   "service_sequences": [
     "ahblite_byte_span_seq",
     "ahblite_chain_seq"
-  ]
+  ],
+  "monitor_extension": "Burst progression and error timing"
 }

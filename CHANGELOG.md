@@ -50,3 +50,10 @@ See [sequence classes and monitor coverage](spec/stimulus.md). Runtime qualifica
 ## Sequenced operations
 
 See [multi-step UVM operations](spec/services.md) for command fields and an example.
+
+
+## Burst progression and error timing
+
+Accepted beats carry zero-based beat_index and busy_before. BUSY counts accepted BUSY cycles before a sequential beat. The decoder follows increment and wrap addresses, transfer size, direction and burst code. It flags misalignment, sequential discontinuities, 1 KiB crossings and malformed two-cycle error responses. A new NONSEQ opens a new context.
+
+Runtime qualification remains deferred.

@@ -14,6 +14,7 @@ class ahblite_transfer extends uvm_sequence_item;
   logic locked;
   logic response;
   int unsigned waits;
+  int unsigned beat_index,busy_before;
   string reason;
   `uvm_object_utils(ahblite_transfer)
   virtual function void do_copy(uvm_object rhs);
@@ -38,11 +39,15 @@ class ahblite_transfer extends uvm_sequence_item;
     locked=source.locked;
     response=source.response;
     waits=source.waits;
+    beat_index=source.beat_index;
+    busy_before=source.busy_before;
     reason=source.reason;
   endfunction
   virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
     ahblite_transfer other;
     if(!$cast(other,rhs) || other==null) return 0;
+    if(beat_index!=other.beat_index) return 0;
+    if(busy_before!=other.busy_before) return 0;
     if(words!==other.words) return 0;
     if(address!==other.address) return 0;
     if(write_en!==other.write_en) return 0;
@@ -73,6 +78,8 @@ class ahblite_transfer extends uvm_sequence_item;
     text={text,$sformatf(" response=%0h",response)};
     text={text,$sformatf(" waits=%0h",waits)};
     text={text," ",reason};
+    text={text,$sformatf(" beat_index=%0d",beat_index)};
+    text={text,$sformatf(" busy_before=%0d",busy_before)};
     return text;
   endfunction
   virtual function void do_record(uvm_recorder recorder);
@@ -92,6 +99,8 @@ class ahblite_transfer extends uvm_sequence_item;
     recorder.record_field("locked",locked,$bits(locked),UVM_HEX);
     recorder.record_field("response",response,$bits(response),UVM_HEX);
     recorder.record_field("waits",waits,$bits(waits),UVM_HEX);
+    recorder.record_field("beat_index",beat_index,32,UVM_DEC);
+    recorder.record_field("busy_before",busy_before,32,UVM_DEC);
     recorder.record_string("reason",reason);
   endfunction
   function new(string name="ahblite_transfer");
@@ -186,25 +195,63 @@ class ahblite_monitor extends uvm_monitor;
     end
   endtask
   transfer_t pending;
+  int unsigned index_in_burst,busy_count,remaining;
+  logic [31:0] next_address;
+  logic [2:0] active_burst,active_size;
+  logic active_write;
+  bit continuing,error_first;
   function void flush_decoder();
-    pending=null;
+    pending=null; continuing=0; busy_count=0; error_first=0;
   endfunction
 
   function void decode_step(ahblite_sample p);
 
     if(p.hready!==1) begin
-      if(pending!=null) pending.waits++;
+      if(pending!=null) begin
+        pending.waits++;
+        if(error_first || $isunknown({p.hready,p.hresp})) pending.malformed=1;
+        error_first=p.hresp===1;
+      end
       return;
     end
     if(pending!=null) begin
       pending.words.push_back(pending.write_en?p.hwdata:p.hrdata);
+      if(p.hresp!==error_first) begin pending.malformed=1; pending.reason="error response timing"; end
+      if(p.hresp!==0) continuing=0;
+      error_first=0;
       pending.response=p.hresp; publish(pending); pending=null;
     end
+    if(p.hsel===1 && p.htrans===1 && continuing) busy_count++;
+    else if(p.hsel!==1 || p.htrans===0) begin continuing=0; busy_count=0; end
     if(p.hsel===1 && p.htrans[1]===1) begin
+      int unsigned bytes_per_beat,span;
       pending=begin_transfer("beat");
       pending.address=p.haddr; pending.write_en=p.hwrite; pending.trans=p.htrans;
       pending.burst=p.hburst; pending.size=p.hsize; pending.prot=p.hprot;
       pending.locked=p.hmastlock;
+      bytes_per_beat=1<<p.hsize;
+      if($isunknown({p.haddr,p.hwrite,p.htrans,p.hsize,p.hburst}) || p.hsize>2 ||
+         p.haddr%bytes_per_beat!=0) pending.malformed=1;
+      if(p.htrans===2) begin
+        active_burst=p.hburst; active_size=p.hsize; active_write=p.hwrite;
+        index_in_burst=0; busy_count=0;
+        remaining=p.hburst<2?1:(4<<((p.hburst-2)/2));
+      end else begin
+        if(!continuing || p.hsize!==active_size || p.hwrite!==active_write ||
+           p.hburst!==active_burst || p.haddr!==next_address) begin
+          pending.malformed=1; pending.reason="invalid sequential beat";
+        end
+        index_in_burst++;
+      end
+      pending.beat_index=index_in_burst; pending.busy_before=busy_count; busy_count=0;
+      if(remaining) remaining--;
+      continuing=p.hburst==1 || remaining!=0;
+      next_address=p.haddr+bytes_per_beat;
+      if(p.hburst>=2 && !p.hburst[0]) begin
+        span=bytes_per_beat*(4<<((p.hburst-2)/2));
+        next_address=(p.haddr & ~(span-1)) | (next_address & (span-1));
+      end
+      if(next_address[31:10]!=p.haddr[31:10]) continuing=0;
     end
   endfunction
 endclass
