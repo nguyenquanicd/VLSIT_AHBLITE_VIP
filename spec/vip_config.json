@@ -43,5 +43,7 @@
   "advanced_modes": "Multi-target decode and dual-clock AHB-Lite transport",
   "combinations": "Dual-clock AHB-Lite burst and lock forwarding",
   "peer_features": "Wide AHB-Lite targets for shared and asynchronous paths",
-  "peer_constraints": "Select AW 1\u201364 and power-of-two DW 8\u20131024, consistent with the connected bridge."
+  "peer_constraints": "Select AW 1\u201364 and power-of-two DW 8\u20131024, consistent with the connected bridge.",
+  "decoder": "AHB address and data phase correlation",
+  "decoder_config": "Connect the bus-level HREADY signal to include upstream stalls."
 }

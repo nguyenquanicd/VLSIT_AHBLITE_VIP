@@ -43,6 +43,7 @@ interface ahblite_if(input logic clk, rst_n);
   clocking mon @(posedge clk);
     default input #1step;
     input rst_n, hsel, htrans, haddr, hwrite, hsize, hburst, hwdata, hprot, hready, hresp, hrdata;
+    input hmastlock;
   endclocking
   ahblite_checker u_checker (.*);
   `include "ahblite_block.svh"
