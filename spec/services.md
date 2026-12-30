@@ -35,3 +35,7 @@ See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
 ## UVM register layer
 
 See [wide register access](registers.md) for map geometry, byte enables and error handling.
+
+## Mixed data widths
+
+See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.

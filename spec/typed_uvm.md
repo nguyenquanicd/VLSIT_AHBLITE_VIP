@@ -30,3 +30,7 @@ See [wide register access](registers.md) for map geometry, byte enables and erro
 ## Explicit prediction
 
 See [passive register prediction](prediction.md) for wide monitor connections, byte handling and error filtering.
+
+## Mixed data widths
+
+See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.

@@ -34,3 +34,7 @@ See the [combined mode API](combinations.md). Runtime qualification is deferred.
 ## Wide AHB-Lite targets for shared and asynchronous paths
 
 See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
+
+## Mixed data widths
+
+See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.

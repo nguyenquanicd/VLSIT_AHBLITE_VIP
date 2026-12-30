@@ -57,3 +57,7 @@ The first command wraps a 256-bit bus at a 128-byte boundary. The second reads 1
 ~~~
 
 Static compilation only. Runtime qualification is pending.
+
+## Mixed data widths
+
+See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.

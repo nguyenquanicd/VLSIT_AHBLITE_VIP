@@ -380,3 +380,153 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
     end
   endtask
 endinterface
+
+// Convert accepted beats independently. The source owns burst addressing.
+// Split beats use SINGLE. Intact bursts insert BUSY between accepted beats.
+module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
+  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1)(
+  input logic clk,rst_n,
+  input logic sel,ready_in,wr,input logic [1:0] trans,
+  input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
+  input logic [2:0] size,burst,input logic locked,input logic [3:0] prot,
+  output logic ready_out,resp,output logic [SDW-1:0] rdata,
+  output logic dsel,dwr,output logic [1:0] dtrans,
+  output logic [AW-1:0] daddr,output logic [DDW-1:0] dwdata,
+  output logic [2:0] dsize,dburst,output logic dlocked,output logic [3:0] dprot,
+  input logic dready,dresp,input logic [DDW-1:0] drdata);
+  timeunit 1ns; timeprecision 1ps;
+  localparam int SB=SDW/8, DB=DDW/8;
+  typedef enum logic [2:0] {IDLE,GET_WRITE,ADDRESS,DATA,COMPLETE,ERR1,ERR2} state_t;
+  state_t state;
+  logic [SDW-1:0] payload;
+  int unsigned remaining,step;
+  logic lock_q,continuing;
+  logic [AW-1:0] beat_addr,next_addr;
+  logic [2:0] burst_q;
+  logic [1:0] trans_q;
+  int unsigned left;
+  initial if(AW<1 || AW>64 || SDW<8 || SDW>1024 || DDW<8 || DDW>1024 ||
+             (SDW&(SDW-1)) || (DDW&(DDW-1))) $fatal(1,"AHB adapter geometry");
+
+  function automatic int source_lane(input logic [AW-1:0] a,input int j);
+    int lane;
+    lane=(a%SB)+j;
+    return REVERSE_SOURCE_LANES?SB-1-lane:lane;
+  endfunction
+  function automatic int destination_lane(input logic [AW-1:0] a,input int j);
+    int lane;
+    lane=(a%DB)+j;
+    return REVERSE_DEST_LANES?DB-1-lane:lane;
+  endfunction
+
+  always_comb begin
+    ready_out=state inside {IDLE,COMPLETE,ERR2};
+    resp=state inside {ERR1,ERR2};
+    dsel=state==ADDRESS;
+    dtrans=dsel?trans_q:2'b00;
+    dburst=burst_q;
+    daddr=beat_addr;
+    if(continuing && state!=ADDRESS && state!=ERR1 && state!=ERR2) begin
+      dsel=1; dtrans=2'b01;
+      daddr=(state==GET_WRITE)?beat_addr:next_addr;
+    end
+    dlocked=(state==IDLE)?(rst_n && locked):lock_q;
+    dwdata='0;
+    for(int j=0;j<DB;j++) if(j<step && dwr)
+      dwdata[8*destination_lane(beat_addr,j)+:8]=payload[8*source_lane(beat_addr,j)+:8];
+  end
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if(!rst_n) begin
+      state<=IDLE; lock_q<=0; beat_addr<='0; dsize<=0; dwr<=0; dprot<=0;
+      continuing<=0; next_addr<=0; burst_q<=0; trans_q<=0; left<=0;
+      payload<=0; rdata<=0; remaining<=0; step<=0;
+    end else case(state)
+      IDLE,COMPLETE,ERR2: if(ready_in) begin
+        if(sel===1 && trans[1]===1) begin
+          int unsigned n;
+          n=1<<size;
+          rdata<=0;
+          if($isunknown({addr,wr,size,burst,trans,locked,prot}) ||
+             n>SB || addr%n || (!ALLOW_SPLIT && n>DB) ||
+             (65'(addr)+n)>(65'd1<<AW)) begin
+            state<=ERR1; continuing<=0; left<=0; lock_q<=0; step<=0;
+          end else begin
+            burst_q<=(PRESERVE_BURST && n<=DB)?burst:0;
+            trans_q<=(PRESERVE_BURST && n<=DB)?trans:2'b10;
+            if(trans==2'b10 || n>DB || !PRESERVE_BURST) begin
+              continuing<=0; left<=0;
+            end
+            beat_addr<=addr; dsize<=n>DB?$clog2(DB):size;
+            dwr<=wr; dprot<=prot; lock_q<=locked;
+            remaining<=n; step<=n>DB?DB:n;
+            state<=wr?GET_WRITE:ADDRESS;
+          end
+        end else begin
+          state<=IDLE; step<=0;
+          if(!sel || trans!=2'b01) begin continuing<=0; left<=0; lock_q<=0; end
+        end
+      end
+      // HWDATA belongs to the cycle following the accepted address.
+      GET_WRITE: begin payload<=wdata; state<=ADDRESS; end
+      ADDRESS: if(dready===1) begin
+        int unsigned after_beat;
+        logic [AW-1:0] wrap_mask,incremented;
+        after_beat=trans_q==2'b10 ?
+          (burst_q<2?0:(1<<((burst_q>>1)+1))-1) : (left?left-1:0);
+        left<=after_beat;
+        continuing<=burst_q==1 || after_beat!=0;
+        incremented=beat_addr+AW'(step);
+        wrap_mask=(AW'(1)<<(dsize+(burst_q>>1)+1))-1;
+        next_addr<=burst_q>=2 && !burst_q[0] ?
+          (beat_addr & ~wrap_mask)|(incremented & wrap_mask) : incremented;
+        state<=DATA;
+      end
+      DATA: if(dready===1) begin
+        if(dresp!==0) begin state<=ERR1; continuing<=0; left<=0; lock_q<=0; end
+        else begin
+          if(!dwr) for(int j=0;j<DB;j++) if(j<step)
+            rdata[8*source_lane(beat_addr,j)+:8]<=drdata[8*destination_lane(beat_addr,j)+:8];
+          if(remaining==step) state<=COMPLETE;
+          else begin
+            remaining<=remaining-step; beat_addr<=beat_addr+AW'(step);
+            state<=ADDRESS;
+          end
+        end
+      end
+      ERR1: state<=ERR2;
+      default: state<=IDLE;
+    endcase
+  end
+endmodule
+
+// Keep the source beat intact during the clock crossing. Only the
+// destination domain splits data, collects reads and handles sub-errors.
+module ahblite_async_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
+  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1)(
+  input logic rst_n,sclk,dclk,
+  input logic sel,ready_in,wr,input logic [1:0] trans,
+  input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
+  input logic [2:0] size,burst,input logic locked,input logic [3:0] prot,
+  output logic ready_out,resp,output logic [SDW-1:0] rdata,
+  output logic dsel,dwr,output logic [1:0] dtrans,
+  output logic [AW-1:0] daddr,output logic [DDW-1:0] dwdata,
+  output logic [2:0] dsize,dburst,output logic dlocked,output logic [3:0] dprot,
+  input logic dready,dresp,input logic [DDW-1:0] drdata);
+  timeunit 1ns; timeprecision 1ps;
+  wire msel,mwr,mlocked,mready,mresp;
+  wire [1:0] mtrans;
+  wire [AW-1:0] maddr;
+  wire [SDW-1:0] mwdata,mrdata;
+  wire [2:0] msize,mburst;
+  wire [3:0] mprot;
+  ahblite_async_burst #(AW,SDW) crossing(
+    .dsel(msel),.dwr(mwr),.dtrans(mtrans),.daddr(maddr),.dwdata(mwdata),
+    .dsize(msize),.dburst(mburst),.dlocked(mlocked),.dprot(mprot),
+    .dready(mready),.dresp(mresp),.drdata(mrdata),.*);
+  ahblite_width_adapter #(AW,SDW,DDW,REVERSE_SOURCE_LANES,REVERSE_DEST_LANES,ALLOW_SPLIT,PRESERVE_BURST)
+    convert(.clk(dclk),.sel(msel),.ready_in(mready),.wr(mwr),.trans(mtrans),
+            .addr(maddr),.wdata(mwdata),.size(msize),.burst(mburst),
+            .locked(mlocked),.prot(mprot),.ready_out(mready),.resp(mresp),
+            .rdata(mrdata),.*);
+endmodule

@@ -24,3 +24,7 @@ Design reference — Arm IHI 0033, single-manager AHB-Lite. Runtime qualificatio
 ## Wide manager port
 
 See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
+
+## Mixed data widths
+
+See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
