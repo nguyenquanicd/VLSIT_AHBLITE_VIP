@@ -33,3 +33,7 @@ This optional storage policy supplies stimulus. Runtime verification with indepe
 ## Beat response rules
 
 See [Schedule AHB target waits and errors by accepted beat controls](sparse_rules.md). Runtime qualification remains NOT_RUN.
+
+## Burst-aware sparse rules
+
+See [Match AHB sparse response rules on burst lock and protection](burst_rules.md). Runtime qualification remains NOT_RUN.

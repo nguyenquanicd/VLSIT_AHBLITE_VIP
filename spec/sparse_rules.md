@@ -20,3 +20,7 @@ The example delays reads in one range and injects one write ERROR on the second 
 
 
 Runtime qualification remains NOT_RUN.
+
+## Burst-aware sparse rules
+
+See [Match AHB sparse response rules on burst lock and protection](burst_rules.md). Runtime qualification remains NOT_RUN.

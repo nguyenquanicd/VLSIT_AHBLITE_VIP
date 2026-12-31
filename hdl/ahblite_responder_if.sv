@@ -70,20 +70,24 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
     sparse_addr_t low,high;
     bit wr,error;
     int unsigned min_waits;
-    int beat_size,transfer_kind;
+    int beat_size,transfer_kind,burst_kind,lock_kind;
+    logic [3:0] prot_mask,prot_value;
     longint unsigned skip,limit,hits;
   } sparse_rule_t;
   sparse_rule_t sparse_rules[$];
 
   function automatic void add_sparse_rule(input sparse_addr_t low,high,
       input bit wr,error,input int unsigned min_waits,input int beat_size=-1,
-      input int transfer_kind=-1,input longint unsigned skip=0,limit=0);
+      input int transfer_kind=-1,input longint unsigned skip=0,limit=0,
+      input int burst_kind=-1,lock_kind=-1,input logic [3:0] prot_mask=0,prot_value=0);
     sparse_rule_t rule;
-    if(running || low>high || $isunknown({min_waits,beat_size,transfer_kind,skip,limit}) ||
-       beat_size<-1 || beat_size>$clog2(DW/8) ||
-       !(transfer_kind inside {-1,2,3}) || (!error && !min_waits))
+    if(running || low>high ||
+       $isunknown({min_waits,beat_size,transfer_kind,skip,limit,burst_kind,lock_kind,prot_mask,prot_value}) ||
+       beat_size<-1 || beat_size>$clog2(DW/8) || !(transfer_kind inside {-1,2,3}) ||
+       !(burst_kind inside {[-1:7]}) || !(lock_kind inside {-1,0,1}) || (!error && !min_waits))
       $fatal(1,"Invalid or late AHB sparse rule");
-    rule='{low,high,wr,error,min_waits,beat_size,transfer_kind,skip,limit,0};
+    rule='{low,high,wr,error,min_waits,beat_size,transfer_kind,burst_kind,lock_kind,
+           prot_mask,(prot_value & prot_mask),skip,limit,0};
     sparse_rules.push_back(rule);
   endfunction
 
@@ -97,6 +101,9 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
          wr!=sparse_rules[i].wr ||
          (sparse_rules[i].beat_size>=0 && sparse_rules[i].beat_size!=size) ||
          (sparse_rules[i].transfer_kind>=0 && sparse_rules[i].transfer_kind!=trans) ||
+         (sparse_rules[i].burst_kind>=0 && hburst!==sparse_rules[i].burst_kind[2:0]) ||
+         (sparse_rules[i].lock_kind>=0 && hmastlock!==sparse_rules[i].lock_kind[0]) ||
+         ((hprot & sparse_rules[i].prot_mask)!==sparse_rules[i].prot_value) ||
          (sparse_rules[i].limit && sparse_rules[i].hits>=sparse_rules[i].limit)) continue;
       if(sparse_rules[i].skip) begin sparse_rules[i].skip--; continue; end
       sparse_rules[i].hits++;

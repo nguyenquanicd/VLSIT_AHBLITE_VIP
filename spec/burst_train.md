@@ -26,3 +26,7 @@ Enable `continue_on_error` to proceed with the next descriptor after a complete 
 
 
 Runtime qualification remains NOT_RUN.
+
+## Burst-aware sparse rules
+
+See [Match AHB sparse response rules on burst lock and protection](burst_rules.md). Runtime qualification remains NOT_RUN.

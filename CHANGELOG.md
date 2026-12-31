@@ -120,3 +120,7 @@ See [Schedule AHB target waits and errors by accepted beat controls](spec/sparse
 ## Mixed burst lists
 
 See [Run mixed AHB Lite bursts with one cycle budget and per burst outcomes](spec/burst_train.md). Runtime qualification remains NOT_RUN.
+
+## Burst-aware sparse rules
+
+See [Match AHB sparse response rules on burst lock and protection](spec/burst_rules.md). Runtime qualification remains NOT_RUN.
