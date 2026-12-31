@@ -24,3 +24,7 @@ Completed counts successful enabled bytes only. On a failure, map that prefix th
 
 
 Runtime qualification remains NOT_RUN.
+
+## Error recovery
+
+See [Resume AHB byte transfers after two cycle errors with per byte results](byte_recovery.md). Runtime qualification remains NOT_RUN.

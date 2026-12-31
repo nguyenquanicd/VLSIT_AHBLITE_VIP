@@ -115,3 +115,7 @@ See [Plan narrow and fixed-length AHB byte bursts with BUSY insertion](spec/byte
 ## Sparse byte runs
 
 See [Split masked AHB byte writes into aligned enabled runs](spec/sparse_runs.md). Runtime qualification remains NOT_RUN.
+
+## Error recovery
+
+See [Resume AHB byte transfers after two cycle errors with per byte results](spec/byte_recovery.md). Runtime qualification remains NOT_RUN.

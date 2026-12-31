@@ -9,6 +9,8 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
   logic [DW-1:0] words[$];
   bit byte_mode,masked_write,prefer_fixed;
   bit byte_enable[$];
+  bit continue_on_error;
+  int unsigned byte_codes[$];
   int unsigned max_beat_bytes,max_beats,busy_cycles;
   logic [DW/8-1:0] write_mask;
   logic [7:0] bytes[$];
@@ -27,6 +29,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     masked_write=src.masked_write; write_mask=src.write_mask;
     prefer_fixed=src.prefer_fixed; max_beat_bytes=src.max_beat_bytes;
     max_beats=src.max_beats; busy_cycles=src.busy_cycles;
+    continue_on_error=src.continue_on_error; byte_codes=src.byte_codes;
     byte_enable=src.byte_enable;
     byte_mode=src.byte_mode; bytes=src.bytes;
     responses=src.responses; completed=src.completed; status=src.status;
@@ -37,6 +40,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     return masked_write==other.masked_write && (!masked_write || write_mask===other.write_mask) &&
            prefer_fixed==other.prefer_fixed && max_beat_bytes==other.max_beat_bytes &&
            max_beats==other.max_beats && busy_cycles==other.busy_cycles &&
+           continue_on_error==other.continue_on_error && byte_codes==other.byte_codes &&
            byte_enable==other.byte_enable &&
            byte_mode==other.byte_mode && bytes===other.bytes &&
            start_addr===other.start_addr && wr==other.wr && locked==other.locked &&
@@ -71,14 +75,16 @@ class ahblite_wide_driver #(int AW=32,DW=32) extends uvm_driver #(ahblite_wide_i
     vif.idle();
     forever begin
       seq_item_port.get_next_item(req);
+      req.byte_codes.delete();
       if(req.masked_write) begin
         req.responses.delete(); req.completed=0; req.status=1;
         if(req.wr && !req.byte_mode && req.words.size()==1)
           vif.issue_masked_write(req.start_addr,req.words[0],req.write_mask,req.locked,
                                  req.protection,req.budget,req.responses,req.completed,req.status);
       end else if(req.byte_mode)
-        vif.issue_bytes(req.start_addr,req.wr,req.locked,req.protection,req.budget,
+        vif.issue_bytes_detailed(req.start_addr,req.wr,req.locked,req.protection,req.budget,
                         req.bytes,req.responses,req.completed,req.status,
+                        req.byte_codes,req.continue_on_error,
                         req.max_beat_bytes,req.max_beats,req.prefer_fixed,req.busy_cycles,req.byte_enable);
       else vif.issue(req.start_addr,req.wr,req.locked,req.size,req.burst,req.protection,
                 req.gaps,req.budget,req.words,req.responses,req.completed,req.status);

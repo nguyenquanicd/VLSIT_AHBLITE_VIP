@@ -35,3 +35,7 @@ Runtime qualification remains NOT_RUN.
 ## Sparse byte runs
 
 See [Split masked AHB byte writes into aligned enabled runs](sparse_runs.md). Runtime qualification remains NOT_RUN.
+
+## Error recovery
+
+See [Resume AHB byte transfers after two cycle errors with per byte results](byte_recovery.md). Runtime qualification remains NOT_RUN.

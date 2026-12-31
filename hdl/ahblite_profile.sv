@@ -249,8 +249,18 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       input int unsigned size,burst,input bit [3:0] protection,
       input int unsigned gaps[$],budget,inout logic [DW-1:0] words[$],
       output logic responses[$],output int unsigned completed,status);
+    bit ignored;
+    issue_core(start_addr,wr,locked,size,burst,protection,gaps,budget,
+               words,responses,completed,status,ignored);
+  endtask
+
+  task automatic issue_core(input logic [AW-1:0] start_addr,input bit wr,locked,
+      input int unsigned size,burst,input bit [3:0] protection,
+      input int unsigned gaps[$],budget,inout logic [DW-1:0] words[$],
+      output logic responses[$],output int unsigned completed,status,output bit clean_error);
     int n;
     bit done;
+    clean_error=0;
     n=words.size(); status=1; completed=0; responses.delete();
     if(!legal(start_addr,size,burst,n) || !budget ||
        (gaps.size() && (gaps.size()!=n || gaps[0]))) return;
@@ -260,7 +270,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
         begin
           int next_index,pending;
           int unsigned busy_left;
-          bit cancel;
+          bit cancel,malformed;
           next_index=0; pending=-1; busy_left=0;
           @(negedge clk);
           hsize=size; hburst=burst; hwrite=wr; hprot=protection;
@@ -269,10 +279,11 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
             htrans=!hsel?0:busy_left?1:next_index?3:2;
             if(hsel) haddr=beat_address(start_addr,size,burst,n,next_index);
             if(wr && pending>=0) hwdata=words[pending];
-            cancel=0;
+            cancel=0; malformed=0;
             forever begin
               @(posedge clk);
               if(hready===1) break;
+              if(cancel || $isunknown(hready) || (pending>=0 && $isunknown(hresp))) malformed=1;
               if(pending>=0 && hresp===1) begin
                 cancel=1;
                 @(negedge clk); htrans=0; hsel=0; hmastlock=0;
@@ -280,7 +291,10 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
             end
             if(pending>=0) begin
               responses.push_back(hresp);
-              if(cancel || hresp!==0) begin status=2; break; end
+              if(cancel || hresp!==0 || malformed) begin
+                clean_error=cancel && !malformed && hresp===1;
+                status=2; break;
+              end
               if(!wr) words[pending]=hrdata;
               completed++;
             end
@@ -345,12 +359,27 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       input int unsigned max_beat_bytes=0,max_beats=0,
       input bit prefer_fixed=0,input int unsigned busy_cycles=0,
       input bit byte_enable[$]={});
+    int unsigned ignored[$];
+    issue_bytes_detailed(start_addr,wr,locked,protection,budget,bytes,responses,
+                         completed,status,ignored,0,max_beat_bytes,max_beats,
+                         prefer_fixed,busy_cycles,byte_enable);
+  endtask
+
+  task automatic issue_bytes_detailed(input logic [AW-1:0] start_addr,input bit wr,locked,
+      input bit [3:0] protection,input int unsigned budget,inout logic [7:0] bytes[$],
+      output logic responses[$],output int unsigned completed,status,
+      output int unsigned byte_codes[$],input bit continue_on_error,
+      input int unsigned max_beat_bytes=0,max_beats=0,
+      input bit prefer_fixed=0,input int unsigned busy_cycles=0,
+      input bit byte_enable[$]={});
     bit [64:0] cursor,limit,run_end;
     int unsigned offset;
+    bit clean_error,had_error;
     longint unsigned started;
     logic [DW-1:0] chunk[$],word_value;
     logic codes[$];
     int unsigned gaps[$],width,sz,n,lane,done,cap,kind;
+    byte_codes.delete(); had_error=0;
     status=1; completed=0; responses.delete();
     if($isunknown(start_addr) || !budget || !bytes.size()) return;
     if(byte_enable.size() && (!wr || byte_enable.size()!=bytes.size())) return;
@@ -358,6 +387,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
     if(cap>B || (cap & (cap-1))) return;
     cursor=start_addr; limit=cursor+bytes.size();
     if(limit>(65'd1<<AW)) return;
+    foreach(bytes[i]) byte_codes.push_back(byte_enable.size() && !byte_enable[i]?6:5);
     started=cycles_seen;
     status=0; run_end=cursor;
     while(cursor<limit) begin
@@ -396,17 +426,29 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
         chunk.push_back(word_value);
       end
       if(cycles_seen-started>=budget) begin status=3; return; end
-      issue(cursor[AW-1:0],wr,locked,sz,kind,protection,gaps,
-            budget-(cycles_seen-started),chunk,codes,done,status);
+      issue_core(cursor[AW-1:0],wr,locked,sz,kind,protection,gaps,
+            budget-(cycles_seen-started),chunk,codes,done,status,clean_error);
       foreach(codes[i]) responses.push_back(codes[i]);
       if(!wr) for(int i=0;i<done;i++) begin
         lane=(cursor+i*width)%B;
         for(int j=0;j<width;j++)
           bytes[offset+i*width+j]=chunk[i][(lane+j)*8+:8];
       end
+      for(int j=0;j<done*width;j++) byte_codes[offset+j]=0;
       completed+=done*width; cursor+=done*width;
-      if(status) return;
+      if(status) begin
+        if(status==2 && done<n) begin
+          for(int j=0;j<width;j++) byte_codes[offset+done*width+j]=clean_error?2:7;
+          if(continue_on_error && clean_error) begin
+            had_error=1;
+            cursor+=width;
+            continue;
+          end
+        end
+        return;
+      end
     end
+    if(had_error) status=2;
   endtask
 
   // Opt-in checks use the actual instance widths.
