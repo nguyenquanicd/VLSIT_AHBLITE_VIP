@@ -29,3 +29,7 @@ See the [combined mode API](combinations.md). Runtime qualification is deferred.
 ## Wide AHB-Lite targets for shared and asynchronous paths
 
 See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
+
+## Burst target consistency
+
+See [Keep AHB Lite target selection stable across burst address phases](burst_target.md). Runtime qualification remains NOT_RUN.

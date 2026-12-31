@@ -124,3 +124,7 @@ See [Run mixed AHB Lite bursts with one cycle budget and per burst outcomes](spe
 ## Burst-aware sparse rules
 
 See [Match AHB sparse response rules on burst lock and protection](spec/burst_rules.md). Runtime qualification remains NOT_RUN.
+
+## Burst target consistency
+
+See [Keep AHB Lite target selection stable across burst address phases](spec/burst_target.md). Runtime qualification remains NOT_RUN.

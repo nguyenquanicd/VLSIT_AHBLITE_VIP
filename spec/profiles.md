@@ -38,3 +38,7 @@ See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Burst target consistency
+
+See [Keep AHB Lite target selection stable across burst address phases](burst_target.md). Runtime qualification remains NOT_RUN.

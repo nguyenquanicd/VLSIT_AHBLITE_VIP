@@ -30,3 +30,7 @@ Runtime qualification remains NOT_RUN.
 ## Burst-aware sparse rules
 
 See [Match AHB sparse response rules on burst lock and protection](burst_rules.md). Runtime qualification remains NOT_RUN.
+
+## Burst target consistency
+
+See [Keep AHB Lite target selection stable across burst address phases](burst_target.md). Runtime qualification remains NOT_RUN.

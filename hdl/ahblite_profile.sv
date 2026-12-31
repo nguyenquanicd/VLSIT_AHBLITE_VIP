@@ -39,28 +39,45 @@ module ahblite_fabric #(parameter int N=2,AW=32,DW=32)(
 endmodule
 
 // Decode the address phase and hold the response owner through wait cycles.
-module ahblite_targets #(parameter int N=2,AW=32,DW=32)(
+module ahblite_targets #(parameter int N=2,AW=32,DW=32,
+    parameter bit ENFORCE_BURST_TARGET=0)(
   input logic clk,rst_n,hsel,input logic [1:0] htrans,input logic [AW-1:0] haddr,
   input logic [N-1:0][AW-1:0] base,mask,
   input logic [N-1:0] ready,resp,input logic [N-1:0][DW-1:0] data,
   output logic [N-1:0] select_target,output logic hready,hresp,
   output logic [DW-1:0] hrdata);
   timeunit 1ns; timeprecision 1ps;
-  logic [N-1:0] owner,hit;
+  logic [N-1:0] owner,hit,burst_owner;
   logic miss,second;
   always_comb begin
-    for(int i=0;i<N;i++) hit[i]=hsel && ((haddr & mask[i])==(base[i]&mask[i]));
-    select_target=$onehot(hit)?hit:'0;
+    bit invalid_decode;
+    invalid_decode=0;
+    for(int i=0;i<N;i++) begin
+      invalid_decode|=$isunknown({haddr & mask[i],base[i]&mask[i],mask[i]});
+      hit[i]=hsel===1 && ((haddr & mask[i])===(base[i]&mask[i]));
+    end
+    select_target=!invalid_decode && $onehot(hit)?hit:'0;
+    if(ENFORCE_BURST_TARGET && hsel===1) begin
+      if(htrans===2'b01) select_target=burst_owner;
+      else if((htrans===2'b11 && select_target!=burst_owner) || $isunknown(htrans))
+        select_target='0;
+    end
     hready=!miss || second; hresp=miss; hrdata=0;
     for(int i=0;i<N;i++) if(owner[i]) begin
       hready=ready[i]; hresp=resp[i]; hrdata=data[i];
     end
   end
   always_ff @(posedge clk or negedge rst_n)
-    if(!rst_n) begin owner<=0; miss<=0; second<=0; end
+    if(!rst_n) begin owner<=0; burst_owner<=0; miss<=0; second<=0; end
     else if(hready) begin
-      owner<=htrans[1]?select_target:'0;
-      miss<=hsel && htrans[1] && !($onehot(hit)); second<=0;
+      owner<=(hsel===1 && htrans[1]===1)?select_target:'0;
+      miss<=hsel===1 && htrans[1]===1 && !select_target;
+      second<=0;
+      if(ENFORCE_BURST_TARGET) begin
+        if(hsel!==1 || htrans===2'b00 ||
+           (htrans[1]===1 && !select_target)) burst_owner<='0;
+        else if(htrans===2'b10) burst_owner<=select_target;
+      end
     end else if(miss) second<=1;
 endmodule
 
