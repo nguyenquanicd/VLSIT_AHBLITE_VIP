@@ -34,3 +34,7 @@ See [passive register prediction](prediction.md) for wide monitor connections, b
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Byte burst policy
+
+See [Plan narrow and fixed-length AHB byte bursts with BUSY insertion](byte_policy.md). Runtime qualification remains NOT_RUN.

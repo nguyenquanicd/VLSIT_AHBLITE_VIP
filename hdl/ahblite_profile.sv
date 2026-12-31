@@ -341,40 +341,57 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
   // No address phase touches a byte outside the caller's interval.
   task automatic issue_bytes(input logic [AW-1:0] start_addr,input bit wr,locked,
       input bit [3:0] protection,input int unsigned budget,inout logic [7:0] bytes[$],
-      output logic responses[$],output int unsigned completed,status);
+      output logic responses[$],output int unsigned completed,status,
+      input int unsigned max_beat_bytes=0,max_beats=0,
+      input bit prefer_fixed=0,input int unsigned busy_cycles=0);
     bit [64:0] cursor,limit;
     longint unsigned started;
     logic [DW-1:0] chunk[$],word_value;
     logic codes[$];
-    int unsigned gaps[$],width,sz,n,lane,done;
+    int unsigned gaps[$],width,sz,n,lane,done,cap,kind;
     status=1; completed=0; responses.delete();
     if($isunknown(start_addr) || !budget || !bytes.size()) return;
+    cap=max_beat_bytes?max_beat_bytes:B;
+    if(cap>B || (cap & (cap-1))) return;
     cursor=start_addr; limit=cursor+bytes.size();
     if(limit>(65'd1<<AW)) return;
     started=cycles_seen;
     while(cursor<limit) begin
       width=1; sz=0;
-      while(width<B && cursor%(2*width)==0 && cursor+2*width<=limit) begin
+      while(width<cap && cursor%(2*width)==0 && cursor+2*width<=limit) begin
         width*=2; sz++;
       end
-      lane=cursor%B; n=1;
-      if(width==B) begin
-        n=(1024-cursor%1024)/B;
-        if(n>(limit-cursor)/B) n=(limit-cursor)/B;
+      n=1;
+      if(width==cap) begin
+        n=(1024-cursor%1024)/width;
+        if(n>(limit-cursor)/width) n=(limit-cursor)/width;
+        if(max_beats && n>max_beats) n=max_beats;
       end
+      kind=n==1?0:1;
+      if(prefer_fixed) begin
+        if(n>=16) begin n=16; kind=7; end
+        else if(n>=8) begin n=8; kind=5; end
+        else if(n>=4) begin n=4; kind=3; end
+      end
+      gaps.delete();
       chunk.delete();
       for(int i=0;i<n;i++) begin
+        lane=(cursor+i*width)%B;
+        if(busy_cycles) gaps.push_back(i?busy_cycles:0);
         word_value=0;
         if(wr) for(int j=0;j<width;j++)
           word_value[(lane+j)*8+:8]=bytes[completed+i*width+j];
         chunk.push_back(word_value);
       end
       if(cycles_seen-started>=budget) begin status=3; return; end
-      issue(cursor[AW-1:0],wr,locked,sz,n==1?0:1,protection,gaps,
+      issue(cursor[AW-1:0],wr,locked,sz,kind,protection,gaps,
             budget-(cycles_seen-started),chunk,codes,done,status);
       foreach(codes[i]) responses.push_back(codes[i]);
-      if(!wr) for(int i=0;i<done;i++) for(int j=0;j<width;j++)
-        bytes[completed+i*width+j]=chunk[i][(lane+j)*8+:8];
+      if(!wr) for(int i=0;i<done;i++) begin
+        lane=(cursor+i*width)%B;
+        for(int j=0;j<width;j++)
+          bytes[completed+i*width+j]=chunk[i][(lane+j)*8+:8];
+      end
       completed+=done*width; cursor+=done*width;
       if(status) return;
     end

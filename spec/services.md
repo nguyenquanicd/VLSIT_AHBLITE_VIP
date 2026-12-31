@@ -51,3 +51,7 @@ Added 6 optional [pin assertions and trigger covers](wide_checks.md) for ahblite
 ## Optional sparse storage
 
 Enable the [sparse target](sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.
+
+## Byte burst policy
+
+See [Plan narrow and fixed-length AHB byte bursts with BUSY insertion](byte_policy.md). Runtime qualification remains NOT_RUN.
