@@ -8,6 +8,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
   int unsigned size=$clog2(DW/8),burst,gaps[$],budget=200000;
   logic [DW-1:0] words[$];
   bit byte_mode,masked_write,prefer_fixed;
+  bit byte_enable[$];
   int unsigned max_beat_bytes,max_beats,busy_cycles;
   logic [DW/8-1:0] write_mask;
   logic [7:0] bytes[$];
@@ -26,6 +27,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     masked_write=src.masked_write; write_mask=src.write_mask;
     prefer_fixed=src.prefer_fixed; max_beat_bytes=src.max_beat_bytes;
     max_beats=src.max_beats; busy_cycles=src.busy_cycles;
+    byte_enable=src.byte_enable;
     byte_mode=src.byte_mode; bytes=src.bytes;
     responses=src.responses; completed=src.completed; status=src.status;
   endfunction
@@ -35,6 +37,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     return masked_write==other.masked_write && (!masked_write || write_mask===other.write_mask) &&
            prefer_fixed==other.prefer_fixed && max_beat_bytes==other.max_beat_bytes &&
            max_beats==other.max_beats && busy_cycles==other.busy_cycles &&
+           byte_enable==other.byte_enable &&
            byte_mode==other.byte_mode && bytes===other.bytes &&
            start_addr===other.start_addr && wr==other.wr && locked==other.locked &&
            protection==other.protection && size==other.size && burst==other.burst &&
@@ -76,7 +79,7 @@ class ahblite_wide_driver #(int AW=32,DW=32) extends uvm_driver #(ahblite_wide_i
       end else if(req.byte_mode)
         vif.issue_bytes(req.start_addr,req.wr,req.locked,req.protection,req.budget,
                         req.bytes,req.responses,req.completed,req.status,
-                        req.max_beat_bytes,req.max_beats,req.prefer_fixed,req.busy_cycles);
+                        req.max_beat_bytes,req.max_beats,req.prefer_fixed,req.busy_cycles,req.byte_enable);
       else vif.issue(req.start_addr,req.wr,req.locked,req.size,req.burst,req.protection,
                 req.gaps,req.budget,req.words,req.responses,req.completed,req.status);
       seq_item_port.item_done();

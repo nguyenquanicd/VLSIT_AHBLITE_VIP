@@ -111,3 +111,7 @@ Enable the [sparse target](spec/sparse_target.md) for byte storage, protection c
 ## Byte burst policy
 
 See [Plan narrow and fixed-length AHB byte bursts with BUSY insertion](spec/byte_policy.md). Runtime qualification remains NOT_RUN.
+
+## Sparse byte runs
+
+See [Split masked AHB byte writes into aligned enabled runs](spec/sparse_runs.md). Runtime qualification remains NOT_RUN.

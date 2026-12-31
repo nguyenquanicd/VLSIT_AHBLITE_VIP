@@ -69,3 +69,7 @@ See [destination groups](split_groups.md) for bounded bursts, protected regions 
 ## Byte burst policy
 
 See [Plan narrow and fixed-length AHB byte bursts with BUSY insertion](byte_policy.md). Runtime qualification remains NOT_RUN.
+
+## Sparse byte runs
+
+See [Split masked AHB byte writes into aligned enabled runs](sparse_runs.md). Runtime qualification remains NOT_RUN.

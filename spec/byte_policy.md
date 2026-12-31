@@ -31,3 +31,7 @@ The example starts 32 bytes before a 1 KiB boundary. With four bytes per beat an
 
 
 Runtime qualification remains NOT_RUN.
+
+## Sparse byte runs
+
+See [Split masked AHB byte writes into aligned enabled runs](sparse_runs.md). Runtime qualification remains NOT_RUN.

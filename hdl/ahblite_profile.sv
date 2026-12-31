@@ -343,28 +343,40 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       input bit [3:0] protection,input int unsigned budget,inout logic [7:0] bytes[$],
       output logic responses[$],output int unsigned completed,status,
       input int unsigned max_beat_bytes=0,max_beats=0,
-      input bit prefer_fixed=0,input int unsigned busy_cycles=0);
-    bit [64:0] cursor,limit;
+      input bit prefer_fixed=0,input int unsigned busy_cycles=0,
+      input bit byte_enable[$]={});
+    bit [64:0] cursor,limit,run_end;
+    int unsigned offset;
     longint unsigned started;
     logic [DW-1:0] chunk[$],word_value;
     logic codes[$];
     int unsigned gaps[$],width,sz,n,lane,done,cap,kind;
     status=1; completed=0; responses.delete();
     if($isunknown(start_addr) || !budget || !bytes.size()) return;
+    if(byte_enable.size() && (!wr || byte_enable.size()!=bytes.size())) return;
     cap=max_beat_bytes?max_beat_bytes:B;
     if(cap>B || (cap & (cap-1))) return;
     cursor=start_addr; limit=cursor+bytes.size();
     if(limit>(65'd1<<AW)) return;
     started=cycles_seen;
+    status=0; run_end=cursor;
     while(cursor<limit) begin
+      offset=cursor-start_addr;
+      if(run_end==cursor) begin
+        if(!byte_enable.size()) run_end=limit;
+        else begin
+          if(!byte_enable[offset]) begin cursor++; run_end=cursor; continue; end
+          while(run_end<limit && byte_enable[run_end-start_addr]) run_end++;
+        end
+      end
       width=1; sz=0;
-      while(width<cap && cursor%(2*width)==0 && cursor+2*width<=limit) begin
+      while(width<cap && cursor%(2*width)==0 && cursor+2*width<=run_end) begin
         width*=2; sz++;
       end
       n=1;
       if(width==cap) begin
         n=(1024-cursor%1024)/width;
-        if(n>(limit-cursor)/width) n=(limit-cursor)/width;
+        if(n>(run_end-cursor)/width) n=(run_end-cursor)/width;
         if(max_beats && n>max_beats) n=max_beats;
       end
       kind=n==1?0:1;
@@ -380,7 +392,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
         if(busy_cycles) gaps.push_back(i?busy_cycles:0);
         word_value=0;
         if(wr) for(int j=0;j<width;j++)
-          word_value[(lane+j)*8+:8]=bytes[completed+i*width+j];
+          word_value[(lane+j)*8+:8]=bytes[offset+i*width+j];
         chunk.push_back(word_value);
       end
       if(cycles_seen-started>=budget) begin status=3; return; end
@@ -390,7 +402,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       if(!wr) for(int i=0;i<done;i++) begin
         lane=(cursor+i*width)%B;
         for(int j=0;j<width;j++)
-          bytes[completed+i*width+j]=chunk[i][(lane+j)*8+:8];
+          bytes[offset+i*width+j]=chunk[i][(lane+j)*8+:8];
       end
       completed+=done*width; cursor+=done*width;
       if(status) return;
