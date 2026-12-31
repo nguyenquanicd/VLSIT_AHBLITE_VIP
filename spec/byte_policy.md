@@ -39,3 +39,7 @@ See [Split masked AHB byte writes into aligned enabled runs](sparse_runs.md). Ru
 ## Error recovery
 
 See [Resume AHB byte transfers after two cycle errors with per byte results](byte_recovery.md). Runtime qualification remains NOT_RUN.
+
+## Mixed burst lists
+
+See [Run mixed AHB Lite bursts with one cycle budget and per burst outcomes](burst_train.md). Runtime qualification remains NOT_RUN.

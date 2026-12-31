@@ -10,6 +10,8 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
   bit byte_mode,masked_write,prefer_fixed;
   bit byte_enable[$];
   bit continue_on_error;
+  typedef ahblite_wide_types_pkg::geometry #(AW,DW)::burst_t burst_t;
+  burst_t train[$];
   int unsigned byte_codes[$];
   int unsigned max_beat_bytes,max_beats,busy_cycles;
   logic [DW/8-1:0] write_mask;
@@ -30,6 +32,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
     prefer_fixed=src.prefer_fixed; max_beat_bytes=src.max_beat_bytes;
     max_beats=src.max_beats; busy_cycles=src.busy_cycles;
     continue_on_error=src.continue_on_error; byte_codes=src.byte_codes;
+    train=src.train;
     byte_enable=src.byte_enable;
     byte_mode=src.byte_mode; bytes=src.bytes;
     responses=src.responses; completed=src.completed; status=src.status;
@@ -41,7 +44,7 @@ class ahblite_wide_item #(int AW=32,DW=32) extends uvm_sequence_item;
            prefer_fixed==other.prefer_fixed && max_beat_bytes==other.max_beat_bytes &&
            max_beats==other.max_beats && busy_cycles==other.busy_cycles &&
            continue_on_error==other.continue_on_error && byte_codes==other.byte_codes &&
-           byte_enable==other.byte_enable &&
+           byte_enable==other.byte_enable && train===other.train &&
            byte_mode==other.byte_mode && bytes===other.bytes &&
            start_addr===other.start_addr && wr==other.wr && locked==other.locked &&
            protection==other.protection && size==other.size && burst==other.burst &&
@@ -76,7 +79,11 @@ class ahblite_wide_driver #(int AW=32,DW=32) extends uvm_driver #(ahblite_wide_i
     forever begin
       seq_item_port.get_next_item(req);
       req.byte_codes.delete();
-      if(req.masked_write) begin
+      if(req.train.size()) begin
+        req.responses.delete(); req.completed=0; req.status=1;
+        if(!req.masked_write && !req.byte_mode)
+          vif.issue_train(req.train,req.budget,req.continue_on_error,req.completed,req.status);
+      end else if(req.masked_write) begin
         req.responses.delete(); req.completed=0; req.status=1;
         if(req.wr && !req.byte_mode && req.words.size()==1)
           vif.issue_masked_write(req.start_addr,req.words[0],req.write_mask,req.locked,

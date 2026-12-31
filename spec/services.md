@@ -67,3 +67,7 @@ See [Resume AHB byte transfers after two cycle errors with per byte results](byt
 ## Beat response rules
 
 See [Schedule AHB target waits and errors by accepted beat controls](sparse_rules.md). Runtime qualification remains NOT_RUN.
+
+## Mixed burst lists
+
+See [Run mixed AHB Lite bursts with one cycle budget and per burst outcomes](burst_train.md). Runtime qualification remains NOT_RUN.

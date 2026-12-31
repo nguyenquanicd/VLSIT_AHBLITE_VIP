@@ -197,6 +197,22 @@ module ahblite_async_burst #(parameter int AW=32,DW=32)(
 endmodule
 
 // Wide, single-manager simulation port. Data words use physical bus lanes.
+package ahblite_wide_types_pkg;
+  timeunit 1ns; timeprecision 1ps;
+  class geometry #(int AW=32,DW=32);
+    typedef struct {
+      logic [AW-1:0] address;
+      bit write_en,locked;
+      bit [3:0] protection;
+      int unsigned size,burst,gaps[$];
+      logic [DW-1:0] words[$];
+      logic responses[$];
+      int unsigned completed,status;
+      bit clean_error;
+    } burst_t;
+  endclass
+endpackage
+
 interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
   timeunit 1ns; timeprecision 1ps;
   localparam int B=DW/8;
@@ -242,7 +258,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
     return cursor[AW-1:0];
   endfunction
 
-  longint unsigned cycles_seen;
+  longint unsigned cycles_seen=0;
   always @(posedge clk) cycles_seen<=cycles_seen+1;
 
   task automatic issue(input logic [AW-1:0] start_addr,input bit wr,locked,
@@ -449,6 +465,46 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       end
     end
     if(had_error) status=2;
+  endtask
+
+  typedef ahblite_wide_types_pkg::geometry #(AW,DW)::burst_t burst_t;
+  task automatic issue_train(inout burst_t train[$],input int unsigned budget,
+      input bit continue_on_error,output int unsigned completed,status);
+    longint unsigned started,elapsed;
+    bit had_error;
+    completed=0; status=1; had_error=0;
+    foreach(train[i]) begin
+      train[i].responses.delete();
+      train[i].completed=0; train[i].status=5; train[i].clean_error=0;
+    end
+    if($isunknown(budget) || !budget || !train.size()) return;
+    foreach(train[i]) begin
+      if($isunknown({train[i].size,train[i].burst}) ||
+         !legal(train[i].address,train[i].size,train[i].burst,train[i].words.size()) ||
+         (train[i].gaps.size() && (train[i].gaps.size()!=train[i].words.size() ||
+                                  train[i].gaps[0]!==0))) return;
+      for(int j=0;j<train[i].gaps.size();j++) if($isunknown(train[i].gaps[j])) return;
+    end
+    started=cycles_seen;
+    foreach(train[i]) begin
+      burst_t part;
+      if(rst_n!==1) begin status=4; idle(); return; end
+      elapsed=cycles_seen-started;
+      if(elapsed>=budget) begin status=3; return; end
+      part=train[i];
+      issue_core(part.address,part.write_en,part.locked,part.size,part.burst,
+                 part.protection,part.gaps,budget-elapsed,part.words,
+                 part.responses,part.completed,part.status,part.clean_error);
+      train[i]=part;
+      completed+=part.completed;
+      if(part.status) begin
+        if(part.status!=2 || !part.clean_error || !continue_on_error) begin
+          status=part.status; return;
+        end
+        had_error=1;
+      end
+    end
+    status=had_error?2:0;
   endtask
 
   // Opt-in checks use the actual instance widths.
