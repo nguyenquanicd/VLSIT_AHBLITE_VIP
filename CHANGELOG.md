@@ -88,3 +88,7 @@ See [passive register prediction](spec/prediction.md) for wide monitor connectio
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](spec/width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Split policy
+
+See [destination groups](spec/split_groups.md) for bounded bursts, protected regions and partial failure reporting.

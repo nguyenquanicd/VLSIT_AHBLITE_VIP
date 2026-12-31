@@ -61,3 +61,7 @@ Static compilation only. Runtime qualification is pending.
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Split policy
+
+See [destination groups](split_groups.md) for bounded bursts, protected regions and partial failure reporting.

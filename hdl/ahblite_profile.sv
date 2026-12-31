@@ -382,9 +382,13 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
 endinterface
 
 // Convert accepted beats independently. The source owns burst addressing.
-// Split beats use SINGLE. Intact bursts insert BUSY between accepted beats.
+// Default to SINGLE for split beats. Optional groups never cross a
+// source beat. Intact bursts retain their independent forwarding policy.
 module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
-  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1)(
+  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1,
+  parameter int SPLIT_GROUP=1,WINDOWS=1,
+  parameter logic [AW:0] NO_SPLIT_FIRST[WINDOWS]='{default:'0},
+  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0})(
   input logic clk,rst_n,
   input logic sel,ready_in,wr,input logic [1:0] trans,
   input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
@@ -400,6 +404,41 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
   state_t state;
   logic [SDW-1:0] payload;
   int unsigned remaining,step;
+  bit splitting;
+  // Destination-clock observations, stable through source completion.
+  int unsigned completed_bytes;
+  logic [AW-1:0] failed_addr;
+  bit split_rejected,destination_error;
+  initial begin
+    if(!(SPLIT_GROUP inside {1,2,4,8,16}) || WINDOWS<1)
+      $fatal(1,"Invalid AHB split geometry");
+    for(int i=0;i<WINDOWS;i++) begin
+      if($isunknown({NO_SPLIT_FIRST[i],NO_SPLIT_LIMIT[i]}) ||
+         NO_SPLIT_FIRST[i]>NO_SPLIT_LIMIT[i] || NO_SPLIT_LIMIT[i]>(65'd1<<AW))
+        $fatal(1,"Invalid AHB no-split window %0d",i);
+    end
+  end
+  function automatic bit forbidden(input logic [AW-1:0] base,input int unsigned bytes);
+    if(bytes<=DB) return 0;
+    if(!ALLOW_SPLIT) return 1;
+    for(int i=0;i<WINDOWS;i++) begin
+      if(NO_SPLIT_FIRST[i]<NO_SPLIT_LIMIT[i] && {1'b0,base}<NO_SPLIT_LIMIT[i] &&
+         65'(base)+bytes>NO_SPLIT_FIRST[i]) return 1;
+    end
+    return 0;
+  endfunction
+  function automatic logic [2:0] split_kind(input int unsigned bytes);
+    int unsigned beats;
+    beats=bytes/DB;
+    if(beats>SPLIT_GROUP) beats=SPLIT_GROUP;
+    case(beats)
+      16: return 3'b111;
+      8:  return 3'b101;
+      4:  return 3'b011;
+      2:  return 3'b001;
+      default: return 3'b000;
+    endcase
+  endfunction
   logic lock_q,continuing;
   logic [AW-1:0] beat_addr,next_addr;
   logic [2:0] burst_q;
@@ -441,18 +480,25 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
       state<=IDLE; lock_q<=0; beat_addr<='0; dsize<=0; dwr<=0; dprot<=0;
       continuing<=0; next_addr<=0; burst_q<=0; trans_q<=0; left<=0;
       payload<=0; rdata<=0; remaining<=0; step<=0;
+      splitting<=0; completed_bytes<=0; failed_addr<=0;
+      split_rejected<=0; destination_error<=0;
     end else case(state)
       IDLE,COMPLETE,ERR2: if(ready_in) begin
         if(sel===1 && trans[1]===1) begin
           int unsigned n;
           n=1<<size;
+          completed_bytes<=0; failed_addr<=0; split_rejected<=0;
+          destination_error<=0; splitting<=0;
           rdata<=0;
           if($isunknown({addr,wr,size,burst,trans,locked,prot}) ||
-             n>SB || addr%n || (!ALLOW_SPLIT && n>DB) ||
+             n>SB || addr%n || forbidden(addr,n) ||
              (65'(addr)+n)>(65'd1<<AW)) begin
             state<=ERR1; continuing<=0; left<=0; lock_q<=0; step<=0;
+            failed_addr<=addr;
+            split_rejected<=!$isunknown({addr,size}) && forbidden(addr,n);
           end else begin
-            burst_q<=(PRESERVE_BURST && n<=DB)?burst:0;
+            splitting<=n>DB;
+            burst_q<=n>DB ? split_kind(n) : (PRESERVE_BURST?burst:3'd0);
             trans_q<=(PRESERVE_BURST && n<=DB)?trans:2'b10;
             if(trans==2'b10 || n>DB || !PRESERVE_BURST) begin
               continuing<=0; left<=0;
@@ -474,8 +520,10 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
         logic [AW-1:0] wrap_mask,incremented;
         after_beat=trans_q==2'b10 ?
           (burst_q<2?0:(1<<((burst_q>>1)+1))-1) : (left?left-1:0);
+        // A two-piece group uses undefined-length INCR and ends in IDLE.
+        if(splitting && burst_q==1) after_beat=trans_q==2'b10 ? 1 : 0;
         left<=after_beat;
-        continuing<=burst_q==1 || after_beat!=0;
+        continuing<=(!splitting && burst_q==1) || after_beat!=0;
         incremented=beat_addr+AW'(step);
         wrap_mask=(AW'(1)<<(dsize+(burst_q>>1)+1))-1;
         next_addr<=burst_q>=2 && !burst_q[0] ?
@@ -483,13 +531,19 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
         state<=DATA;
       end
       DATA: if(dready===1) begin
-        if(dresp!==0) begin state<=ERR1; continuing<=0; left<=0; lock_q<=0; end
+        if(dresp!==0) begin
+          state<=ERR1; continuing<=0; left<=0; lock_q<=0;
+          destination_error<=1; failed_addr<=beat_addr;
+        end
         else begin
+          completed_bytes<=completed_bytes+step;
           if(!dwr) for(int j=0;j<DB;j++) if(j<step)
             rdata[8*source_lane(beat_addr,j)+:8]<=drdata[8*destination_lane(beat_addr,j)+:8];
           if(remaining==step) state<=COMPLETE;
           else begin
             remaining<=remaining-step; beat_addr<=beat_addr+AW'(step);
+            trans_q<=continuing ? 2'b11 : 2'b10;
+            if(!continuing) burst_q<=split_kind(remaining-step);
             state<=ADDRESS;
           end
         end
@@ -503,7 +557,10 @@ endmodule
 // Keep the source beat intact during the clock crossing. Only the
 // destination domain splits data, collects reads and handles sub-errors.
 module ahblite_async_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
-  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1)(
+  parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1,
+  parameter int SPLIT_GROUP=1,WINDOWS=1,
+  parameter logic [AW:0] NO_SPLIT_FIRST[WINDOWS]='{default:'0},
+  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0})(
   input logic rst_n,sclk,dclk,
   input logic sel,ready_in,wr,input logic [1:0] trans,
   input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
@@ -524,7 +581,8 @@ module ahblite_async_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
     .dsel(msel),.dwr(mwr),.dtrans(mtrans),.daddr(maddr),.dwdata(mwdata),
     .dsize(msize),.dburst(mburst),.dlocked(mlocked),.dprot(mprot),
     .dready(mready),.dresp(mresp),.drdata(mrdata),.*);
-  ahblite_width_adapter #(AW,SDW,DDW,REVERSE_SOURCE_LANES,REVERSE_DEST_LANES,ALLOW_SPLIT,PRESERVE_BURST)
+  ahblite_width_adapter #(AW,SDW,DDW,REVERSE_SOURCE_LANES,REVERSE_DEST_LANES,ALLOW_SPLIT,PRESERVE_BURST,
+                          SPLIT_GROUP,WINDOWS,NO_SPLIT_FIRST,NO_SPLIT_LIMIT)
     convert(.clk(dclk),.sel(msel),.ready_in(mready),.wr(mwr),.trans(mtrans),
             .addr(maddr),.wdata(mwdata),.size(msize),.burst(mburst),
             .locked(mlocked),.prot(mprot),.ready_out(mready),.resp(mresp),

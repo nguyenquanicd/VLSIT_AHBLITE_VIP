@@ -39,3 +39,7 @@ See [wide register access](registers.md) for map geometry, byte enables and erro
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Split policy
+
+See [destination groups](split_groups.md) for bounded bursts, protected regions and partial failure reporting.

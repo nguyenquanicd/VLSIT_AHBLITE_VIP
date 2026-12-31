@@ -73,5 +73,6 @@
   "responder_api": "reply_to",
   "responder_policy": "Reactive data phase",
   "wide_agent": "ahblite_wide_agent",
-  "wide_sequence": "ahblite_wide_seq"
+  "wide_sequence": "ahblite_wide_seq",
+  "split_groups": "Bounded INCR groups, no-split windows and partial completion diagnostics on both width adapters"
 }
