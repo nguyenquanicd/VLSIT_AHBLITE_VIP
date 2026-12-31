@@ -95,3 +95,7 @@ See [single-clock and dual-clock width conversion](spec/width_adapter.md) for bu
 ## Split policy
 
 See [destination groups](spec/split_groups.md) for bounded bursts, protected regions and partial failure reporting.
+
+## Base pin checks
+
+See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.

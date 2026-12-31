@@ -23,4 +23,27 @@ interface ahblite_checker(
      (hsel && htrans[1]) |-> (hsize<=2)) else $error(ahblite_chk_pkg::FAULT_ID);
    c_ahblite_fault_condition: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
      (hsel && htrans[1]));
- endinterface
+
+  // Opt in before releasing reset. These checks assume connected pins.
+  bit strict_pins=0;
+  a_ahblite_control: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1]) |-> (!$isunknown({haddr,hsize,hwrite,hburst,hprot}))) else $error("AHBLITE_PIN_CONTROL");
+  c_ahblite_control_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1]));
+  a_ahblite_response: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (data_phase) |-> (!$isunknown({hresp,hready}))) else $error("AHBLITE_PIN_RESPONSE");
+  c_ahblite_response_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (data_phase));
+  a_ahblite_alignment: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1] && hsize<=2) |-> ((haddr & ((32'd1<<hsize)-1))==0)) else $error("AHBLITE_PIN_ALIGNMENT");
+  c_ahblite_alignment_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1] && hsize<=2));
+  a_ahblite_error_tail: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (data_phase && hresp && !hready) |=> (hresp && hready)) else $error("AHBLITE_PIN_ERROR_TAIL");
+  c_ahblite_error_tail_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (data_phase && hresp && !hready));
+  a_ahblite_extra_hold: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (!hready && !hresp && hsel && htrans[1]) |=> (hsel && $stable({htrans,hburst,hprot}))) else $error("AHBLITE_PIN_EXTRA_HOLD");
+  c_ahblite_extra_hold_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (!hready && !hresp && hsel && htrans[1]));
+endinterface

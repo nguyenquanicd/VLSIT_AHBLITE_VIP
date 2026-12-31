@@ -1,3 +1,15 @@
-id,kind,expression,status
-AHBLITE_001,ASSERT,"!hready && !hresp && htrans[1] |=> $stable({haddr,hsize,hwrite})",NOT_RUN
-AHBLITE_002,COVER,"hready && (hsel && htrans[1] || data_phase)",NOT_RUN
+id,kind,expression,status,label,disable_iff
+AHBLITE_001,ASSERT,"!hready && !hresp && htrans[1] |=> $stable({haddr,hsize,hwrite})",NOT_RUN,a_ahblite_001,rst_n!==1'b1
+AHBLITE_002,COVER,hready && (hsel && htrans[1] || data_phase),NOT_RUN,c_ahblite_activity,rst_n!==1'b1
+A_AHBLITE_002,ASSERT,(hsel && htrans[1]) |-> (hsize<=2),NOT_RUN,a_ahblite_002,rst_n!==1'b1
+C_AHBLITE_FAULT_CONDITION,COVER,(hsel && htrans[1]),NOT_RUN,c_ahblite_fault_condition,rst_n!==1'b1
+A_AHBLITE_CONTROL,ASSERT,"(hsel && htrans[1]) |-> (!$isunknown({haddr,hsize,hwrite,hburst,hprot}))",NOT_RUN,a_ahblite_control,rst_n!==1'b1 || !strict_pins
+C_AHBLITE_CONTROL_TRIGGER,COVER,(hsel && htrans[1]),NOT_RUN,c_ahblite_control_trigger,rst_n!==1'b1 || !strict_pins
+A_AHBLITE_RESPONSE,ASSERT,"(data_phase) |-> (!$isunknown({hresp,hready}))",NOT_RUN,a_ahblite_response,rst_n!==1'b1 || !strict_pins
+C_AHBLITE_RESPONSE_TRIGGER,COVER,(data_phase),NOT_RUN,c_ahblite_response_trigger,rst_n!==1'b1 || !strict_pins
+A_AHBLITE_ALIGNMENT,ASSERT,(hsel && htrans[1] && hsize<=2) |-> ((haddr & ((32'd1<<hsize)-1))==0),NOT_RUN,a_ahblite_alignment,rst_n!==1'b1 || !strict_pins
+C_AHBLITE_ALIGNMENT_TRIGGER,COVER,(hsel && htrans[1] && hsize<=2),NOT_RUN,c_ahblite_alignment_trigger,rst_n!==1'b1 || !strict_pins
+A_AHBLITE_ERROR_TAIL,ASSERT,(data_phase && hresp && !hready) |=> (hresp && hready),NOT_RUN,a_ahblite_error_tail,rst_n!==1'b1 || !strict_pins
+C_AHBLITE_ERROR_TAIL_TRIGGER,COVER,(data_phase && hresp && !hready),NOT_RUN,c_ahblite_error_tail_trigger,rst_n!==1'b1 || !strict_pins
+A_AHBLITE_EXTRA_HOLD,ASSERT,"(!hready && !hresp && hsel && htrans[1]) |=> (hsel && $stable({htrans,hburst,hprot}))",NOT_RUN,a_ahblite_extra_hold,rst_n!==1'b1 || !strict_pins
+C_AHBLITE_EXTRA_HOLD_TRIGGER,COVER,(!hready && !hresp && hsel && htrans[1]),NOT_RUN,c_ahblite_extra_hold_trigger,rst_n!==1'b1 || !strict_pins
