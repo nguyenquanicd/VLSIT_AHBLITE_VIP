@@ -66,6 +66,46 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
   bit sparse_mode=0,sparse_clear_on_reset=0;
   longint unsigned sparse_reads=0,sparse_writes=0,sparse_errors=0;
 
+  typedef struct packed {
+    sparse_addr_t low,high;
+    bit wr,error;
+    int unsigned min_waits;
+    int beat_size,transfer_kind;
+    longint unsigned skip,limit,hits;
+  } sparse_rule_t;
+  sparse_rule_t sparse_rules[$];
+
+  function automatic void add_sparse_rule(input sparse_addr_t low,high,
+      input bit wr,error,input int unsigned min_waits,input int beat_size=-1,
+      input int transfer_kind=-1,input longint unsigned skip=0,limit=0);
+    sparse_rule_t rule;
+    if(running || low>high || $isunknown({min_waits,beat_size,transfer_kind,skip,limit}) ||
+       beat_size<-1 || beat_size>$clog2(DW/8) ||
+       !(transfer_kind inside {-1,2,3}) || (!error && !min_waits))
+      $fatal(1,"Invalid or late AHB sparse rule");
+    rule='{low,high,wr,error,min_waits,beat_size,transfer_kind,skip,limit,0};
+    sparse_rules.push_back(rule);
+  endfunction
+
+  function automatic bit apply_sparse_rule(input sparse_addr_t addr,
+      input int unsigned n,input bit wr,input logic [2:0] size,
+      input logic [1:0] trans,ref int unsigned waits);
+    logic [AW:0] last_byte;
+    last_byte={1'b0,addr}+n-1;
+    foreach(sparse_rules[i]) begin
+      if(addr>sparse_rules[i].high || last_byte<sparse_rules[i].low ||
+         wr!=sparse_rules[i].wr ||
+         (sparse_rules[i].beat_size>=0 && sparse_rules[i].beat_size!=size) ||
+         (sparse_rules[i].transfer_kind>=0 && sparse_rules[i].transfer_kind!=trans) ||
+         (sparse_rules[i].limit && sparse_rules[i].hits>=sparse_rules[i].limit)) continue;
+      if(sparse_rules[i].skip) begin sparse_rules[i].skip--; continue; end
+      sparse_rules[i].hits++;
+      if(waits<sparse_rules[i].min_waits) waits=sparse_rules[i].min_waits;
+      return sparse_rules[i].error;
+    end
+    return 0;
+  endfunction
+
   function automatic void add_sparse_region(input sparse_addr_t low,high,
       input bit readable,writable,input int unsigned waits=0,
       input bit [3:0] prot_mask=0,prot_value=0);
@@ -110,6 +150,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
         addr=haddr; wr=hwrite; n=1<<hsize; lane=addr%(DW/8); waits=0;
         failed=$isunknown({htrans,haddr,hwrite,hsize}) || n>DW/8 || addr%n!=0;
         if(!failed) failed=!sparse_allowed(addr,n,wr,hprot,waits);
+        if(!failed && sparse_rules.size()) failed=apply_sparse_rule(addr,n,wr,hsize,htrans,waits);
         @(negedge clk);
         hreadyout=0; hresp=0; hrdata='0;
         repeat(waits) @(negedge clk);

@@ -48,3 +48,7 @@ See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
 ## Explicit prediction
 
 See [passive register prediction](prediction.md) for wide monitor connections, byte handling and error filtering.
+
+## Beat response rules
+
+See [Schedule AHB target waits and errors by accepted beat controls](sparse_rules.md). Runtime qualification remains NOT_RUN.

@@ -63,3 +63,7 @@ See [Split masked AHB byte writes into aligned enabled runs](sparse_runs.md). Ru
 ## Error recovery
 
 See [Resume AHB byte transfers after two cycle errors with per byte results](byte_recovery.md). Runtime qualification remains NOT_RUN.
+
+## Beat response rules
+
+See [Schedule AHB target waits and errors by accepted beat controls](sparse_rules.md). Runtime qualification remains NOT_RUN.

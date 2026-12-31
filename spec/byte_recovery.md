@@ -35,3 +35,7 @@ Byte codes index the original payload. Completed counts all successful bytes acr
 
 
 Runtime qualification remains NOT_RUN.
+
+## Beat response rules
+
+See [Schedule AHB target waits and errors by accepted beat controls](sparse_rules.md). Runtime qualification remains NOT_RUN.
