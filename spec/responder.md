@@ -82,3 +82,7 @@ Each observation is a packet snapshot with a monotonically increasing ticket and
 AW and DW select the address and data widths. Write data and read replies use low-to-high 32-bit words. A narrow access uses the byte lanes selected by the transfer address and size. Connect HREADY to the selected target response.
 
 See [interface types and example](typed_uvm.md).
+
+## Optional sparse storage
+
+Enable the [sparse target](sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.

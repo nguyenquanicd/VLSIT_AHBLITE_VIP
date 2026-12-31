@@ -103,3 +103,7 @@ See the [property inventory](spec/pin_checks.md) for strict_pins configuration, 
 ## Parameterized pin checks
 
 Added 6 optional [pin assertions and trigger covers](spec/wide_checks.md) for ahblite_wide_if. Runtime verification is deferred.
+
+## Optional sparse storage
+
+Enable the [sparse target](spec/sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.

@@ -47,3 +47,7 @@ See [destination groups](split_groups.md) for bounded bursts, protected regions 
 ## Parameterized pin checks
 
 Added 6 optional [pin assertions and trigger covers](wide_checks.md) for ahblite_wide_if. Runtime verification is deferred.
+
+## Optional sparse storage
+
+Enable the [sparse target](sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.

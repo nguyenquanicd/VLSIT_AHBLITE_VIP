@@ -52,6 +52,95 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
 
   initial if(AW<1 || AW>64 || DW<8 || DW>1024 || DW&(DW-1))
     $fatal(1,"AHB target parameters");
+  // Optional little-endian byte store. Regions are inclusive.
+  typedef bit [AW-1:0] sparse_addr_t;
+  typedef struct {
+    sparse_addr_t low,high;
+    bit readable,writable;
+    int unsigned waits;
+    bit [3:0] prot_mask,prot_value;
+  } sparse_region_t;
+  sparse_region_t sparse_regions[$];
+  logic [7:0] sparse_bytes[sparse_addr_t];
+  logic [7:0] sparse_fill='0;
+  bit sparse_mode=0,sparse_clear_on_reset=0;
+  longint unsigned sparse_reads=0,sparse_writes=0,sparse_errors=0;
+
+  function automatic void add_sparse_region(input sparse_addr_t low,high,
+      input bit readable,writable,input int unsigned waits=0,
+      input bit [3:0] prot_mask=0,prot_value=0);
+    sparse_region_t region;
+    if(running || low>high) $fatal(1,"Invalid or late sparse region");
+    foreach(sparse_regions[i])
+      if(low<=sparse_regions[i].high && high>=sparse_regions[i].low)
+        $fatal(1,"Overlapping sparse regions");
+    region='{low,high,readable,writable,waits,prot_mask,prot_value};
+    sparse_regions.push_back(region);
+  endfunction
+
+  function automatic bit sparse_allowed(input sparse_addr_t addr,input int unsigned n,
+      input logic wr,input logic [3:0] prot,output int unsigned waits);
+    logic [AW:0] last_byte;
+    waits=0;
+    if(!n || n-1>{AW{1'b1}}) return 0;
+    last_byte={1'b0,addr}+(n-1);
+    if(last_byte[AW]) return 0;
+    if(!sparse_regions.size()) return 1;
+    foreach(sparse_regions[i]) begin
+      if(addr<sparse_regions[i].low || last_byte>sparse_regions[i].high) continue;
+      waits=sparse_regions[i].waits;
+      return (wr?sparse_regions[i].writable:sparse_regions[i].readable) &&
+             (((prot^sparse_regions[i].prot_value)&sparse_regions[i].prot_mask)===0);
+    end
+    return 0;
+  endfunction
+
+  function automatic logic [7:0] sparse_read(input sparse_addr_t addr);
+    return sparse_bytes.exists(addr)?sparse_bytes[addr]:sparse_fill;
+  endfunction
+
+  task automatic sparse_respond();
+    sparse_addr_t addr;
+    int unsigned n,lane,waits;
+    bit wr,failed;
+    logic [DW-1:0] payload;
+    @(posedge clk);
+    forever begin
+      if(hsel===1 && hready===1 && htrans[1]===1) begin
+        addr=haddr; wr=hwrite; n=1<<hsize; lane=addr%(DW/8); waits=0;
+        failed=$isunknown({htrans,haddr,hwrite,hsize}) || n>DW/8 || addr%n!=0;
+        if(!failed) failed=!sparse_allowed(addr,n,wr,hprot,waits);
+        @(negedge clk);
+        hreadyout=0; hresp=0; hrdata='0;
+        repeat(waits) @(negedge clk);
+        // Same data setup convention as the queued responder.
+        #1ps;
+        payload=hwdata;
+        if(!failed) begin
+          for(int k=0;k<n;k++) begin
+            if(!wr) hrdata[8*(lane+k)+:8]=sparse_read(addr+k);
+            else if($isunknown(payload[8*(lane+k)+:8])) failed=1;
+          end
+        end
+        if(failed) begin
+          hresp=1;
+          @(negedge clk);
+        end
+        hreadyout=1;
+        do @(posedge clk); while(hready!==1);
+        if(rst_n===1) begin
+          if(failed) sparse_errors++;
+          else if(wr) begin
+            for(int k=0;k<n;k++) sparse_bytes[addr+k]=payload[8*(lane+k)+:8];
+            sparse_writes++;
+          end else sparse_reads++;
+        end
+        hresp<=0;
+        // The same edge may also accept the next pipelined address.
+      end else @(posedge clk);
+    end
+  endtask
+
   task automatic respond();
     packet q,r;
     @(posedge clk);
@@ -80,9 +169,13 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
     running=1;
     idle();
     forever begin
+      if(sparse_mode && sparse_clear_on_reset && rst_n!==1) sparse_bytes.delete();
       wait(rst_n===1);
       fork
-        begin forever respond(); end
+        begin
+          if(sparse_mode) sparse_respond();
+          else forever respond();
+        end
         wait(rst_n!==1);
       join_any
       disable fork;

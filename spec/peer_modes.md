@@ -28,3 +28,7 @@ See [pipelined bursts, exact byte ranges and passive records](wide_source.md).
 ## Mixed data widths
 
 See [single-clock and dual-clock width conversion](width_adapter.md) for burst preservation, split transfers, lane mapping and error behavior.
+
+## Optional sparse storage
+
+Enable the [sparse target](sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.
