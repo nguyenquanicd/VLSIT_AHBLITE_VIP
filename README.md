@@ -99,3 +99,7 @@ See [destination groups](spec/split_groups.md) for bounded bursts, protected reg
 ## Base pin checks
 
 See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.
+
+## Parameterized pin checks
+
+Added 6 optional [pin assertions and trigger covers](spec/wide_checks.md) for ahblite_wide_if. Runtime verification is deferred.

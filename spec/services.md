@@ -43,3 +43,7 @@ See [single-clock and dual-clock width conversion](width_adapter.md) for burst p
 ## Split policy
 
 See [destination groups](split_groups.md) for bounded bursts, protected regions and partial failure reporting.
+
+## Parameterized pin checks
+
+Added 6 optional [pin assertions and trigger covers](wide_checks.md) for ahblite_wide_if. Runtime verification is deferred.

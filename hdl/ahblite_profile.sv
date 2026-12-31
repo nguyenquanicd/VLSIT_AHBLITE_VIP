@@ -379,6 +379,38 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       if(status) return;
     end
   endtask
+
+  // Opt-in checks use the actual instance widths.
+  bit strict_pins=0;
+  // Data phase belongs to the previous accepted address, including during waits.
+  bit pin_active,pin_write;
+  always @(posedge clk or negedge rst_n)
+    if(!rst_n) begin pin_active<=0; pin_write<=0; end
+    else if(hready) begin pin_active<=hsel && htrans[1]; pin_write<=hwrite; end
+  a_wide_control: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1'b1) |-> (!$isunknown({hsel,hready}) && (!hsel || !$isunknown(htrans))));
+  c_wide_control: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1'b1));
+  a_wide_request: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1]) |-> (!$isunknown({haddr,htrans,hsize,hwrite,hburst,hprot,hmastlock}) && hsize<=$clog2(B) && (haddr & ((AW'(1)<<hsize)-1'b1))==0));
+  c_wide_request: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1]));
+  a_wide_response: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active) |-> (!$isunknown({hresp})));
+  c_wide_response: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active));
+  a_wide_error_tail: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active && hresp && !hready) |=> (hresp && hready));
+  c_wide_error_tail: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active && hresp && !hready));
+  a_wide_data_hold: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active && pin_write && !hready) |=> ($stable(hwdata)));
+  c_wide_data_hold: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (pin_active && pin_write && !hready));
+  a_wide_address_hold: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1] && !hready && !hresp) |=> (hsel && $stable({haddr,htrans,hsize,hwrite,hburst,hprot,hmastlock})));
+  c_wide_address_hold: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (hsel && htrans[1] && !hready && !hresp));
 endinterface
 
 // Convert accepted beats independently. The source owns burst addressing.
