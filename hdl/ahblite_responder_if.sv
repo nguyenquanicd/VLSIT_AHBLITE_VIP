@@ -59,6 +59,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
     bit readable,writable;
     int unsigned waits;
     bit [3:0] prot_mask,prot_value;
+    bit external_reply;
   } sparse_region_t;
   sparse_region_t sparse_regions[$];
   logic [7:0] sparse_bytes[sparse_addr_t];
@@ -115,27 +116,33 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
 
   function automatic void add_sparse_region(input sparse_addr_t low,high,
       input bit readable,writable,input int unsigned waits=0,
-      input bit [3:0] prot_mask=0,prot_value=0);
+      input bit [3:0] prot_mask=0,prot_value=0,input bit external_reply=0);
     sparse_region_t region;
     if(running || low>high) $fatal(1,"Invalid or late sparse region");
     foreach(sparse_regions[i])
       if(low<=sparse_regions[i].high && high>=sparse_regions[i].low)
         $fatal(1,"Overlapping sparse regions");
-    region='{low,high,readable,writable,waits,prot_mask,prot_value};
+    region='{low,high,readable,writable,waits,prot_mask,prot_value,external_reply};
     sparse_regions.push_back(region);
   endfunction
 
+  function automatic void add_external_region(input sparse_addr_t low,high,
+      input bit readable=1,writable=1,input int unsigned waits=0,
+      input bit [3:0] prot_mask=0,prot_value=0);
+    add_sparse_region(low,high,readable,writable,waits,prot_mask,prot_value,1);
+  endfunction
+
   function automatic bit sparse_allowed(input sparse_addr_t addr,input int unsigned n,
-      input logic wr,input logic [3:0] prot,output int unsigned waits);
+      input logic wr,input logic [3:0] prot,output int unsigned waits,output bit external_reply);
     logic [AW:0] last_byte;
-    waits=0;
+    waits=0; external_reply=0;
     if(!n || n-1>{AW{1'b1}}) return 0;
     last_byte={1'b0,addr}+(n-1);
     if(last_byte[AW]) return 0;
     if(!sparse_regions.size()) return 1;
     foreach(sparse_regions[i]) begin
       if(addr<sparse_regions[i].low || last_byte>sparse_regions[i].high) continue;
-      waits=sparse_regions[i].waits;
+      waits=sparse_regions[i].waits; external_reply=sparse_regions[i].external_reply;
       return (wr?sparse_regions[i].writable:sparse_regions[i].readable) &&
              (((prot^sparse_regions[i].prot_value)&sparse_regions[i].prot_mask)===0);
     end
@@ -149,26 +156,44 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
   task automatic sparse_respond();
     sparse_addr_t addr;
     int unsigned n,lane,waits;
-    bit wr,failed;
+    bit wr,failed,external_reply;
+    packet q,r;
     logic [DW-1:0] payload;
     @(posedge clk);
     forever begin
       if(hsel===1 && hready===1 && htrans[1]===1) begin
-        addr=haddr; wr=hwrite; n=1<<hsize; lane=addr%(DW/8); waits=0;
+        addr=haddr; wr=hwrite; n=1<<hsize; lane=addr%(DW/8); waits=0; external_reply=0;
         failed=$isunknown({htrans,haddr,hwrite,hsize}) || n>DW/8 || addr%n!=0;
-        if(!failed) failed=!sparse_allowed(addr,n,wr,hprot,waits);
-        if(!failed && sparse_rules.size()) failed=apply_sparse_rule(addr,n,wr,hsize,htrans,waits);
+        if(!failed) failed=!sparse_allowed(addr,n,wr,hprot,waits,external_reply);
+        if(failed) external_reply=0;
+        if(!failed && !external_reply && sparse_rules.size())
+          failed=apply_sparse_rule(addr,n,wr,hsize,htrans,waits);
+        if(external_reply) begin
+          q=new(); q.count=n; q.address=addr; q.write=wr;
+          q.meta={hmastlock,hprot,hburst,hsize,htrans};
+        end
         @(negedge clk);
         hreadyout=0; hresp=0; hrdata='0;
-        repeat(waits) @(negedge clk);
+        if(!external_reply) repeat(waits) @(negedge clk);
         // Same data setup convention as the queued responder.
         #1ps;
         payload=hwdata;
-        if(!failed) begin
-          for(int k=0;k<n;k++) begin
-            if(!wr) hrdata[8*(lane+k)+:8]=sparse_read(addr+k);
-            else if($isunknown(payload[8*(lane+k)+:8])) failed=1;
+        if(!failed && wr)
+          for(int k=0;k<n;k++) if($isunknown(payload[8*(lane+k)+:8])) failed=1;
+        if(external_reply) begin
+          if(!failed) begin
+            if(wr)
+              for(int i=0;i<DW;i+=32) q.data.push_back(payload>>i);
+            request_reply(q,r);
+            if(ticket_mode || blocking_reply) @(negedge clk);
+            if(r.delay_cycles>waits) waits=r.delay_cycles;
+            failed=r.code[0];
+            if(!wr && !failed)
+              for(int i=0;i<DW;i+=32) hrdata|=DW'(r.word(i/32))<<i;
           end
+          repeat(waits) @(negedge clk);
+        end else if(!failed && !wr) begin
+          for(int k=0;k<n;k++) hrdata[8*(lane+k)+:8]=sparse_read(addr+k);
         end
         if(failed) begin
           hresp=1;
@@ -176,7 +201,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
         end
         hreadyout=1;
         do @(posedge clk); while(hready!==1);
-        if(rst_n===1) begin
+        if(rst_n===1 && !external_reply) begin
           if(failed) sparse_errors++;
           else if(wr) begin
             for(int k=0;k<n;k++) sparse_bytes[addr+k]=payload[8*(lane+k)+:8];

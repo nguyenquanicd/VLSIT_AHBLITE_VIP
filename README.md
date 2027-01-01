@@ -135,3 +135,7 @@ See [Match AHB sparse response rules on burst lock and protection](spec/burst_ru
 ## Burst target consistency
 
 See [Keep AHB Lite target selection stable across burst address phases](spec/burst_target.md). Runtime qualification remains NOT_RUN.
+
+## Mixed sparse and external regions
+
+See [Mixed sparse and external AHB-Lite regions](spec/mixed_regions.md). Runtime qualification remains NOT_RUN.

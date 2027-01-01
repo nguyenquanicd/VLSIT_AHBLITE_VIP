@@ -86,3 +86,7 @@ See [interface types and example](typed_uvm.md).
 ## Optional sparse storage
 
 Enable the [sparse target](sparse_target.md) for byte storage, protection checks and per-region wait cycles. The default reply API remains available.
+
+## Mixed sparse and external regions
+
+See [Mixed sparse and external AHB-Lite regions](mixed_regions.md). Runtime qualification remains NOT_RUN.

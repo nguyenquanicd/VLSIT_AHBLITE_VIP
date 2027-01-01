@@ -37,3 +37,7 @@ See [Schedule AHB target waits and errors by accepted beat controls](sparse_rule
 ## Burst-aware sparse rules
 
 See [Match AHB sparse response rules on burst lock and protection](burst_rules.md). Runtime qualification remains NOT_RUN.
+
+## Mixed sparse and external regions
+
+See [Mixed sparse and external AHB-Lite regions](mixed_regions.md). Runtime qualification remains NOT_RUN.
