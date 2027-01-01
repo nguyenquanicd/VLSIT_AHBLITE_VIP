@@ -130,6 +130,169 @@ module ahblite_targets #(parameter int N=2,AW=32,DW=32,
     end else if(miss) second<=1;
 endmodule
 
+// Isolate one manager-target path so another layer can advance independently.
+module ahblite_layer_link #(parameter int AW=32,DW=32)(
+  input logic clk,rst_n,selected,manager_ready,write_en,locked,
+  input logic [1:0] trans,
+  input logic [2:0] size,burst,
+  input logic [3:0] prot,
+  input logic [AW-1:0] addr,
+  output logic ready,error,
+  output logic [DW-1:0] rdata,
+  output logic dwrite,dlock,
+  output logic [1:0] dtrans,
+  output logic [2:0] dsize,dburst,
+  output logic [3:0] dprot,
+  output logic [AW-1:0] daddr,
+  input logic dready,derror,
+  input logic [DW-1:0] drdata
+);
+  timeunit 1ns; timeprecision 1ps;
+  typedef enum logic [2:0] {IDLE, ADDRESS, DATA, COMPLETE, ERROR_FIRST, ERROR_LAST} state_t;
+  state_t state;
+  logic [1:0] held_trans;
+  logic lock_held, continuing;
+  logic [AW-1:0] held_addr, next_addr;
+  logic [4:0] beats_left;
+
+  assign ready=state inside {IDLE,COMPLETE,ERROR_LAST};
+  assign error=state inside {ERROR_FIRST,ERROR_LAST};
+  assign dtrans=state==ADDRESS?held_trans:(continuing?2'b01:2'b00);
+  assign daddr=state==ADDRESS?held_addr:next_addr;
+  assign dlock=lock_held;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      state<=IDLE;
+      lock_held<=0;
+      continuing<=0;
+      beats_left<=0;
+      rdata<='0;
+      held_trans<='0;
+      held_addr<='0;
+      next_addr<='0;
+      dwrite<=0;
+      dsize<='0;
+      dburst<='0;
+      dprot<='0;
+    end else begin
+      case (state)
+        ADDRESS: if (dready===1'b1) begin
+          logic [4:0] remaining;
+          logic [AW-1:0] incremented, wrap_mask;
+          if (held_trans==2'b10)
+            remaining=dburst<2?5'd0:((5'd1 << ((dburst>>1)+1))-1'b1);
+          else remaining=beats_left!=0?beats_left-1'b1:5'd0;
+          beats_left<=remaining;
+          continuing<=remaining!=0 || dburst==3'b001;
+          incremented=held_addr+(AW'(1)<<dsize);
+          wrap_mask=(AW'(1)<<(int'(dsize)+(dburst>>1)+1))-1'b1;
+          next_addr<=dburst>=2 && !dburst[0] ?
+                     (held_addr & ~wrap_mask) | (incremented & wrap_mask) : incremented;
+          state<=DATA;
+        end
+        DATA: if (dready===1'b1) begin
+          rdata<=drdata;
+          state<=derror?ERROR_FIRST:COMPLETE;
+          if (derror) begin
+            continuing<=0;
+            beats_left<=0;
+          end
+        end
+        ERROR_FIRST: state<=ERROR_LAST;
+        default: if (manager_ready===1'b1) begin
+          state<=IDLE;
+          if (selected && trans[1]===1'b1) begin
+            state<=ADDRESS;
+            held_addr<=addr;
+            held_trans<=trans;
+            dwrite<=write_en;
+            dsize<=size;
+            dburst<=burst;
+            dprot<=prot;
+            lock_held<=locked;
+          end else if (!selected || trans===2'b00) begin
+            continuing<=0;
+            beats_left<=0;
+            lock_held<=lock_held && locked && trans===2'b00;
+          end
+        end
+      endcase
+    end
+  end
+endmodule
+
+module ahblite_matrix #(parameter int MANAGERS=2,TARGETS=2,AW=32,DW=32)(
+  input logic clk,rst_n,
+  input logic [TARGETS-1:0][AW-1:0] base,mask,
+  input logic [MANAGERS-1:0] s_hwrite,s_hmastlock,
+  input logic [MANAGERS-1:0][AW-1:0] s_haddr,
+  input logic [MANAGERS-1:0][DW-1:0] s_hwdata,
+  input logic [MANAGERS-1:0][1:0] s_htrans,
+  input logic [MANAGERS-1:0][2:0] s_hsize,s_hburst,
+  input logic [MANAGERS-1:0][3:0] s_hprot,
+  output logic [MANAGERS-1:0] s_hready,s_hresp,
+  output logic [MANAGERS-1:0][DW-1:0] s_hrdata,
+  output logic [TARGETS-1:0][MANAGERS-1:0] grant,
+  output logic [TARGETS-1:0] m_hsel,m_hwrite,m_hmastlock,m_hready,
+  output logic [TARGETS-1:0][AW-1:0] m_haddr,
+  output logic [TARGETS-1:0][DW-1:0] m_hwdata,
+  output logic [TARGETS-1:0][1:0] m_htrans,
+  output logic [TARGETS-1:0][2:0] m_hsize,m_hburst,
+  output logic [TARGETS-1:0][3:0] m_hprot,
+  input logic [TARGETS-1:0] m_hreadyout,m_hresp,
+  input logic [TARGETS-1:0][DW-1:0] m_hrdata
+);
+  timeunit 1ns; timeprecision 1ps;
+  wire [TARGETS-1:0] select_target[MANAGERS],ready[MANAGERS],error[MANAGERS];
+  wire [TARGETS-1:0][DW-1:0] rdata[MANAGERS];
+
+  for (genvar s=0;s<MANAGERS;s++) begin : gen_manager
+    ahblite_targets #(.N(TARGETS),.AW(AW),.DW(DW),.ENFORCE_BURST_TARGET(1)) decode (
+      .clk,.rst_n,.hsel(1'b1),.htrans(s_htrans[s]),.haddr(s_haddr[s]),.base,.mask,
+      .ready(ready[s]),.resp(error[s]),.data(rdata[s]),.select_target(select_target[s]),
+      .hready(s_hready[s]),.hresp(s_hresp[s]),.hrdata(s_hrdata[s])
+    );
+  end
+
+  for (genvar d=0;d<TARGETS;d++) begin : gen_target
+    wire [MANAGERS-1:0] write_en,locked,link_ready,link_error;
+    wire [MANAGERS-1:0][1:0] trans;
+    wire [MANAGERS-1:0][2:0] size,burst;
+    wire [MANAGERS-1:0][3:0] prot;
+    wire [MANAGERS-1:0][AW-1:0] addr;
+    wire [MANAGERS-1:0][DW-1:0] data;
+    logic active_data;
+    assign m_hready[d]=!active_data || m_hreadyout[d];
+    always_ff @(posedge clk or negedge rst_n) begin
+      if (!rst_n) active_data<=0;
+      else if (m_hready[d]===1'b1) active_data<=m_hsel[d] && m_htrans[d][1];
+    end
+
+    for (genvar s=0;s<MANAGERS;s++) begin : gen_link
+      ahblite_layer_link #(.AW(AW),.DW(DW)) link (
+        .clk,.rst_n,.selected(select_target[s][d]),.manager_ready(s_hready[s]),
+        .write_en(s_hwrite[s]),.locked(s_hmastlock[s]),.trans(s_htrans[s]),
+        .size(s_hsize[s]),.burst(s_hburst[s]),.prot(s_hprot[s]),.addr(s_haddr[s]),
+        .ready(ready[s][d]),.error(error[s][d]),.rdata(rdata[s][d]),
+        .dwrite(write_en[s]),.dlock(locked[s]),.dtrans(trans[s]),
+        .dsize(size[s]),.dburst(burst[s]),.dprot(prot[s]),.daddr(addr[s]),
+        .dready(link_ready[s]),.derror(link_error[s]),.drdata(data[s])
+      );
+    end
+
+    ahblite_shared_bus #(.N(MANAGERS),.AW(AW),.DW(DW)) bus (
+      .clk,.rst_n,.s_hwrite(write_en),.s_hmastlock(locked),.s_haddr(addr),
+      .s_hwdata,.s_htrans(trans),.s_hsize(size),.s_hburst(burst),.s_hprot(prot),
+      .s_hready(link_ready),.s_hresp(link_error),.s_hrdata(data),.grant(grant[d]),
+      .haddr(m_haddr[d]),.hwdata(m_hwdata[d]),.hsel(m_hsel[d]),
+      .hwrite(m_hwrite[d]),.hmastlock(m_hmastlock[d]),.htrans(m_htrans[d]),
+      .hsize(m_hsize[d]),.hburst(m_hburst[d]),.hprot(m_hprot[d]),
+      .hready(m_hready[d]),.hresp(m_hresp[d]),.hrdata(m_hrdata[d])
+    );
+  end
+endmodule
+
 // Bundled-data simulation bridge. Reissue individual transfers in the destination domain.
 module ahblite_async_target #(parameter int AW=32,DW=32)(
   input logic rst_n,sclk,dclk,sel,ready_in,wr,input logic [1:0] trans,

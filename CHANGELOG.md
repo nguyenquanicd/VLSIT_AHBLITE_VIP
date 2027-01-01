@@ -136,3 +136,7 @@ See [Mixed sparse and external AHB-Lite regions](spec/mixed_regions.md). Runtime
 ## Shared AHB-Lite bus
 
 Pin-only round-robin arbitration for multiple managers, with grant retention through BUSY, locks and waits. See [shared bus integration](spec/shared_bus.md).
+
+## Multi-layer AHB-Lite matrix
+
+Route managers to independent target layers with per-target arbitration, preserved burst controls and two-cycle error propagation. See [multi-layer routing](spec/multi_layer.md).

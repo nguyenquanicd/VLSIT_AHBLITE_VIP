@@ -7,3 +7,5 @@ Connect downstream address, control and write data to a single target or to the 
 Round-robin selection takes place at the initial request or after the current manager presents an unlocked IDLE on a rising edge with `HREADY` high. The grant stays with the same manager through BUSY, burst beats, locked sequences and downstream waits. Managers that need bounded arbitration latency must insert unlocked IDLE cycles between bounded groups of transfers. Back-to-back NONSEQ transfers without IDLE can retain the grant indefinitely. Use the existing [request/grant fabric](profiles.md) for setups that coordinate release through explicit sideband signals. Use the [asynchronous or width-converting adapters](width_adapter.md) at boundaries with another clock or data width.
 
 Reference: [Arm AMBA 3 AHB-Lite Protocol Specification, IHI 0033A](https://documentation-service.arm.com/static/5f914801f86e16515cdc2a27), chapters 1 and 3.
+
+Use the [multi-layer matrix](multi_layer.md) when managers need concurrent access to independent targets.
