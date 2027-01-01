@@ -1,5 +1,7 @@
 # Unreleased
 
+Added BE32 word-invariant byte lanes for byte services, sparse responders, typed wide monitors and width adapters.
+
 Initial unverified initiator and pin monitor preview.
 
 ## Unreleased block API

@@ -46,7 +46,7 @@ task automatic transfer_block(
 endtask
 
 
-// Align each transfer independently and pack the requested bytes little endian.
+// Align each transfer independently and pack bytes in address order.
 task automatic byte_span(input bit wr,locked,input bit [3:0] protection,
     input bit [31:0] start_addr,inout logic [7:0] bytes[$],
     output int unsigned completed,status);
@@ -59,10 +59,10 @@ task automatic byte_span(input bit wr,locked,input bit [3:0] protection,
     lane=cursor%4; n=bytes.size()-completed;
     sz=(lane==0 && n>=4)?2:(!cursor[0] && n>=2)?1:0;
     n=1<<sz; data.delete(); data.push_back(0);
-    for(int k=0;k<n;k++) data[0][8*(lane+k)+:8]=bytes[completed+k];
+    for(int k=0;k<n;k++) data[0][8*ahblite_chk_pkg::physical_byte_lane(lane+k,4,word_invariant_be)+:8]=bytes[completed+k];
     transfer_block(locked,cursor,wr,sz,0,protection,data,unused,codes,status);
     if(status) return;
-    if(!wr) for(int k=0;k<n;k++) bytes[completed+k]=data[0][8*(lane+k)+:8];
+    if(!wr) for(int k=0;k<n;k++) bytes[completed+k]=data[0][8*ahblite_chk_pkg::physical_byte_lane(lane+k,4,word_invariant_be)+:8];
     completed+=n; cursor+=n;
   end
 endtask

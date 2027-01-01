@@ -1,5 +1,7 @@
 # Optional sparse target
 
+For word-invariant big-endian data lanes, enable the [BE32 mapping](be32_lanes.md) on the responder.
+
 Use ahblite_responder_if.serve() with sparse_mode set before startup. This mode bypasses the packet and ticket queues. The default queued mode remains available. Connect the selected data-phase HREADYOUT to global HREADY as in the single-target example, or route through the target multiplexer.
 
 Each accepted NONSEQ or SEQ beat latches address, size, direction and HPROT. The example requires HPROT[1] in the first region. IDLE and BUSY produce no transfers. The target selects little-endian lanes from HADDR and HSIZE. It samples write data 1 ps after the falling edge following the configured waits. Drive data by that falling edge and keep it stable to completion. Use a half-period longer than 1 ps. Unaligned, oversized, denied or unknown selected data transfers receive a two-cycle ERROR.

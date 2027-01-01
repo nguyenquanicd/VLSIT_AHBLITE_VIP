@@ -15,6 +15,7 @@ interface ahblite_if(input logic clk, rst_n);
   wire [31:0] hrdata;
   logic hmastlock;
   int unsigned busy_cycles;
+  bit word_invariant_be=0;
   modport peer(input hmastlock, hsel, htrans, haddr, hwrite, hsize, hburst, hwdata, hprot, output hready, hresp, hrdata);
   task automatic tick(); @(negedge clk); endtask
   task automatic sample_edge(); @(posedge clk); endtask

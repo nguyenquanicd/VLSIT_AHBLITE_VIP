@@ -445,6 +445,10 @@ endpackage
 interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
   timeunit 1ns; timeprecision 1ps;
   localparam int B=DW/8;
+  bit word_invariant_be=0;
+  function automatic int unsigned byte_lane(input int unsigned offset);
+    return ahblite_chk_pkg::physical_byte_lane(offset,B,word_invariant_be);
+  endfunction
   logic hsel,hwrite,hmastlock;
   logic [AW-1:0] haddr;
   logic [DW-1:0] hwdata;
@@ -577,15 +581,15 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
     completed=0; status=1; responses.delete();
     if(!budget || !mask || $isunknown({address,mask})) return;
     base_addr=address-address%B;
-    for(int i=0;i<B;i++) if(mask[i] &&
+    for(int i=0;i<B;i++) if(mask[byte_lane(i)] &&
        (base_addr+i<address || base_addr+i>=(65'd1<<AW))) return;
     started=cycles_seen;
     lane=0;
     while(lane<B) begin
-      if(!mask[lane]) begin lane++; continue; end
+      if(!mask[byte_lane(lane)]) begin lane++; continue; end
       first=lane; bytes.delete();
-      while(lane<B && mask[lane]) begin
-        bytes.push_back(payload[8*lane+:8]); lane++;
+      while(lane<B && mask[byte_lane(lane)]) begin
+        bytes.push_back(payload[8*byte_lane(lane)+:8]); lane++;
       end
       if(cycles_seen-started>=budget) begin status=3; return; end
       issue_bytes(base_addr+first,1,locked,protection,budget-(cycles_seen-started),
@@ -667,7 +671,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
         if(busy_cycles) gaps.push_back(i?busy_cycles:0);
         word_value=0;
         if(wr) for(int j=0;j<width;j++)
-          word_value[(lane+j)*8+:8]=bytes[offset+i*width+j];
+          word_value[byte_lane(lane+j)*8+:8]=bytes[offset+i*width+j];
         chunk.push_back(word_value);
       end
       if(cycles_seen-started>=budget) begin status=3; return; end
@@ -677,7 +681,7 @@ interface ahblite_wide_if #(parameter int AW=32,DW=32)(input logic clk,rst_n);
       if(!wr) for(int i=0;i<done;i++) begin
         lane=(cursor+i*width)%B;
         for(int j=0;j<width;j++)
-          bytes[offset+i*width+j]=chunk[i][(lane+j)*8+:8];
+          bytes[offset+i*width+j]=chunk[i][byte_lane(lane+j)*8+:8];
       end
       for(int j=0;j<done*width;j++) byte_codes[offset+j]=0;
       completed+=done*width; cursor+=done*width;
@@ -776,7 +780,8 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
   parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1,
   parameter int SPLIT_GROUP=1,WINDOWS=1,
   parameter logic [AW:0] NO_SPLIT_FIRST[WINDOWS]='{default:'0},
-  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0})(
+  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0},
+  parameter bit SOURCE_BE32=0,DEST_BE32=0)(
   input logic clk,rst_n,
   input logic sel,ready_in,wr,input logic [1:0] trans,
   input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
@@ -838,11 +843,13 @@ module ahblite_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
   function automatic int source_lane(input logic [AW-1:0] a,input int j);
     int lane;
     lane=(a%SB)+j;
+    if(SOURCE_BE32) return ahblite_chk_pkg::physical_byte_lane(lane,SB,1);
     return REVERSE_SOURCE_LANES?SB-1-lane:lane;
   endfunction
   function automatic int destination_lane(input logic [AW-1:0] a,input int j);
     int lane;
     lane=(a%DB)+j;
+    if(DEST_BE32) return ahblite_chk_pkg::physical_byte_lane(lane,DB,1);
     return REVERSE_DEST_LANES?DB-1-lane:lane;
   endfunction
 
@@ -948,7 +955,8 @@ module ahblite_async_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
   parameter bit REVERSE_SOURCE_LANES=0,REVERSE_DEST_LANES=0,ALLOW_SPLIT=1,PRESERVE_BURST=1,
   parameter int SPLIT_GROUP=1,WINDOWS=1,
   parameter logic [AW:0] NO_SPLIT_FIRST[WINDOWS]='{default:'0},
-  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0})(
+  parameter logic [AW:0] NO_SPLIT_LIMIT[WINDOWS]='{default:'0},
+  parameter bit SOURCE_BE32=0,DEST_BE32=0)(
   input logic rst_n,sclk,dclk,
   input logic sel,ready_in,wr,input logic [1:0] trans,
   input logic [AW-1:0] addr,input logic [SDW-1:0] wdata,
@@ -970,7 +978,7 @@ module ahblite_async_width_adapter #(parameter int AW=32,SDW=128,DDW=32,
     .dsize(msize),.dburst(mburst),.dlocked(mlocked),.dprot(mprot),
     .dready(mready),.dresp(mresp),.drdata(mrdata),.*);
   ahblite_width_adapter #(AW,SDW,DDW,REVERSE_SOURCE_LANES,REVERSE_DEST_LANES,ALLOW_SPLIT,PRESERVE_BURST,
-                          SPLIT_GROUP,WINDOWS,NO_SPLIT_FIRST,NO_SPLIT_LIMIT)
+                          SPLIT_GROUP,WINDOWS,NO_SPLIT_FIRST,NO_SPLIT_LIMIT,SOURCE_BE32,DEST_BE32)
     convert(.clk(dclk),.sel(msel),.ready_in(mready),.wr(mwr),.trans(mtrans),
             .addr(maddr),.wdata(mwdata),.size(msize),.burst(mburst),
             .locked(mlocked),.prot(mprot),.ready_out(mready),.resp(mresp),

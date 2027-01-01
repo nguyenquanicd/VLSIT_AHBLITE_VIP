@@ -155,7 +155,7 @@ class ahblite_wide_monitor #(int AW=32,DW=32) extends uvm_monitor;
       end
       bytes=1<<q.size;
       if(!vif.legal(q.address,q.size,0,1)) q.malformed=1;
-      else for(int j=0;j<bytes;j++) q.lanes[q.address%(DW/8)+j]=1;
+      else for(int j=0;j<bytes;j++) q.lanes[vif.byte_lane(q.address%(DW/8)+j)]=1;
       if(q.trans==2) begin
         index=0; n=q.burst<2?1:(4<<((q.burst-2)/2));
         if(!vif.legal(q.address,q.size,q.burst,n)) q.malformed=1;

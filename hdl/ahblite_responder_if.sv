@@ -52,7 +52,11 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
 
   initial if(AW<1 || AW>64 || DW<8 || DW>1024 || DW&(DW-1))
     $fatal(1,"AHB target parameters");
-  // Optional little-endian byte store. Regions are inclusive.
+  // Optional address-ordered byte store. Regions are inclusive.
+  bit word_invariant_be=0;
+  function automatic int unsigned sparse_lane(input int unsigned offset);
+    return ahblite_chk_pkg::physical_byte_lane(offset,DW/8,word_invariant_be);
+  endfunction
   typedef bit [AW-1:0] sparse_addr_t;
   typedef struct {
     sparse_addr_t low,high;
@@ -179,7 +183,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
         #1ps;
         payload=hwdata;
         if(!failed && wr)
-          for(int k=0;k<n;k++) if($isunknown(payload[8*(lane+k)+:8])) failed=1;
+          for(int k=0;k<n;k++) if($isunknown(payload[8*sparse_lane(lane+k)+:8])) failed=1;
         if(external_reply) begin
           if(!failed) begin
             if(wr)
@@ -193,7 +197,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
           end
           repeat(waits) @(negedge clk);
         end else if(!failed && !wr) begin
-          for(int k=0;k<n;k++) hrdata[8*(lane+k)+:8]=sparse_read(addr+k);
+          for(int k=0;k<n;k++) hrdata[8*sparse_lane(lane+k)+:8]=sparse_read(addr+k);
         end
         if(failed) begin
           hresp=1;
@@ -204,7 +208,7 @@ interface ahblite_responder_if #(parameter int AW=32,DW=32) (
         if(rst_n===1 && !external_reply) begin
           if(failed) sparse_errors++;
           else if(wr) begin
-            for(int k=0;k<n;k++) sparse_bytes[addr+k]=payload[8*(lane+k)+:8];
+            for(int k=0;k<n;k++) sparse_bytes[addr+k]=payload[8*sparse_lane(lane+k)+:8];
             sparse_writes++;
           end else sparse_reads++;
         end
