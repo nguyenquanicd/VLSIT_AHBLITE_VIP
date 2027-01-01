@@ -24,7 +24,7 @@ Set byte_mode and populate bytes in ascending address order, or call issue_bytes
 
 * budget covers the entire command in manager clock cycles. Status 0 indicates success, 1 invalid input, 2 a response error, 3 timeout and 4 reset. Inspect completed for the successful prefix in beats or bytes according to mode. responses is indexed by completed bus transfers and includes the terminal ERROR when present. A timeout cannot undo an accepted transfer.
 * Subscribe to monitor.observed for one packed beat_t per data phase. The address and controls come from the accepted address phase. The record carries the full physical data, lanes, index, waits, busy_before and response. Inspect malformed for invalid sequencing and ERROR timing. An interrupted data phase sets aborted. These are passive records and do not drive a response.
-* Shared interconnects still require arbitration. Connect the selected return path to hready, hresp and hrdata. The example below illustrates a single downstream target. Start its responder once and supply the clocks, reset and response policy.
+* For multiple wide sources on a shared bus, use [the pin-only round-robin fabric](shared_bus.md). Connect the selected return path to hready, hresp and hrdata. The example below illustrates a single downstream target. Start its responder once and supply the clocks, reset and response policy.
 
 ## Example
 

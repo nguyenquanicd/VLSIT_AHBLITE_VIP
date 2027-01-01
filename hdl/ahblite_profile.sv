@@ -38,6 +38,55 @@ module ahblite_fabric #(parameter int N=2,AW=32,DW=32)(
   end
 endmodule
 
+// Share a downstream bus among AHB-Lite managers with no sideband requests.
+module ahblite_shared_bus #(
+  parameter int N = 2,
+  parameter int AW = 32,
+  parameter int DW = 32
+)(
+  input  logic clk, rst_n,
+  input  logic [N-1:0] s_hwrite, s_hmastlock,
+  input  logic [N-1:0][AW-1:0] s_haddr,
+  input  logic [N-1:0][DW-1:0] s_hwdata,
+  input  logic [N-1:0][1:0] s_htrans,
+  input  logic [N-1:0][2:0] s_hsize, s_hburst,
+  input  logic [N-1:0][3:0] s_hprot,
+  output logic [N-1:0] s_hready, s_hresp,
+  output logic [N-1:0][DW-1:0] s_hrdata,
+  output logic [N-1:0] grant,
+  output logic [AW-1:0] haddr,
+  output logic [DW-1:0] hwdata,
+  output logic hsel, hwrite, hmastlock,
+  output logic [1:0] htrans,
+  output logic [2:0] hsize, hburst,
+  output logic [3:0] hprot,
+  input  logic hready, hresp,
+  input  logic [DW-1:0] hrdata
+);
+  timeunit 1ns; timeprecision 1ps;
+  localparam logic [1:0] IDLE = 2'b00, NONSEQ = 2'b10;
+  logic [N-1:0] request, hold_grant, bus_ready;
+
+  for (genvar port = 0; port < N; port++) begin : gen_manager
+    // A granted manager owns every phase through its next unlocked IDLE.
+    assign hold_grant[port] = grant[port] && (s_htrans[port] !== IDLE);
+    assign request[port] = (s_htrans[port] === NONSEQ) ||
+                           hold_grant[port] ||
+                           (grant[port] && s_hmastlock[port]);
+    assign s_hready[port] = grant[port] ? bus_ready[port] :
+                                         (s_htrans[port] === IDLE);
+  end
+
+  ahblite_fabric #(.N(N), .AW(AW), .DW(DW)) fabric (
+    .clk, .rst_n, .request, .locked(s_hmastlock),
+    .burst_active(hold_grant), .write_en(s_hwrite), .addr(s_haddr),
+    .wdata(s_hwdata), .trans(s_htrans), .size(s_hsize), .burst(s_hburst),
+    .prot(s_hprot), .grant, .ready(bus_ready), .error(s_hresp),
+    .rdata(s_hrdata), .haddr, .hwdata, .hsel, .hwrite, .hmastlock,
+    .htrans, .hsize, .hburst, .hprot, .hready, .hresp, .hrdata
+  );
+endmodule
+
 // Decode the address phase and hold the response owner through wait cycles.
 module ahblite_targets #(parameter int N=2,AW=32,DW=32,
     parameter bit ENFORCE_BURST_TARGET=0)(

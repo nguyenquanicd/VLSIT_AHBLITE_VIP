@@ -132,3 +132,7 @@ See [Keep AHB Lite target selection stable across burst address phases](spec/bur
 ## Mixed sparse and external regions
 
 See [Mixed sparse and external AHB-Lite regions](spec/mixed_regions.md). Runtime qualification remains NOT_RUN.
+
+## Shared AHB-Lite bus
+
+Pin-only round-robin arbitration for multiple managers, with grant retention through BUSY, locks and waits. See [shared bus integration](spec/shared_bus.md).

@@ -2,7 +2,7 @@
 
 ## Usage
 
-Connect ahblite_targets downstream of ahblite_fabric. Use base and mask per region. Miss and overlap return two-cycle ERROR. For independent clocks connect ahblite_async_target as a target, with ready_in driven by the global HREADY. Wire downstream HBURST to SINGLE and HMASTLOCK low. Reset both domains together.
+Connect ahblite_targets downstream of ahblite_fabric or the [pin-only shared bus](shared_bus.md). Use base and mask per region. Miss and overlap return two-cycle ERROR. For independent clocks connect ahblite_async_target as a target, with ready_in driven by the global HREADY. Wire downstream HBURST to SINGLE and HMASTLOCK low. Reset both domains together.
 
 ## Integration
 
