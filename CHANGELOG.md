@@ -1,6 +1,6 @@
 # Unreleased
 
-Added BE32 word-invariant byte lanes for byte services, sparse responders, typed wide monitors and width adapters.
+Added BE32 word-invariant byte lanes for byte services, sparse responders, typed wide monitors, width adapters and UVM register access and prediction.
 
 Initial unverified initiator and pin monitor preview.
 

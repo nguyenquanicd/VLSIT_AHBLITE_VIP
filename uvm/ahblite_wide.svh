@@ -107,6 +107,7 @@ class ahblite_wide_monitor #(int AW=32,DW=32) extends uvm_monitor;
     logic [AW-1:0] address;
     logic [DW-1:0] data;
     logic [DW/8-1:0] lanes;
+    bit word_invariant_be;
     logic [1:0] trans;
     logic [2:0] size,burst;
     logic [3:0] protection;
@@ -148,6 +149,7 @@ class ahblite_wide_monitor #(int AW=32,DW=32) extends uvm_monitor;
       if(vif.mon.htrans===1) begin if(continuing) busy++; continue; end
       q='0; pending=1;
       q.address=vif.mon.haddr; q.wr=vif.mon.hwrite; q.locked=vif.mon.hmastlock;
+      q.word_invariant_be=vif.word_invariant_be;
       q.trans=vif.mon.htrans; q.size=vif.mon.hsize; q.burst=vif.mon.hburst;
       q.protection=vif.mon.hprot; q.busy_before=busy; busy=0;
       if($isunknown({q.address,q.size,q.wr,q.locked,q.burst,q.trans,q.protection})) begin
@@ -224,6 +226,7 @@ class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) exten
   localparam int B=DW/8,SIZE=$clog2(MAP_BYTES);
   int unsigned budget=200000;
   bit [3:0] protection=4'b0011;
+  bit word_invariant_be=0;
   function new(string name="ahblite_wide_reg_adapter");
     super.new(name);
     supports_byte_enable=1; provides_responses=0;
@@ -235,7 +238,7 @@ class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) exten
   virtual function uvm_sequence_item reg2bus(const ref uvm_reg_bus_op rw);
     item_t q;
 
-    int lane;
+    int offset;
     bit wr;
     logic [DW-1:0] value;
     logic [B-1:0] mask;
@@ -244,10 +247,12 @@ class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) exten
       return null;
     end
     q=item_t::type_id::create("reg_access"); q.budget=budget;
-    lane=rw.addr%B; wr=rw.kind inside {UVM_WRITE,UVM_BURST_WRITE}; mask='0; value='0;
+    offset=rw.addr%B; wr=rw.kind inside {UVM_WRITE,UVM_BURST_WRITE}; mask='0; value='0;
     for(int i=0;i<MAP_BYTES;i++) begin
-      mask[lane+i]=!wr || rw.byte_en[i];
-      if(wr && mask[lane+i]) value[8*(lane+i)+:8]=rw.data[8*i+:8];
+      int lane;
+      lane=ahblite_chk_pkg::physical_byte_lane(offset+i,B,word_invariant_be);
+      mask[lane]=!wr || rw.byte_en[i];
+      if(wr && mask[lane]) value[8*lane+:8]=rw.data[8*i+:8];
     end
     if(!mask) begin
       `uvm_fatal("RAL_MASK","No enabled lane in register write")
@@ -263,7 +268,7 @@ class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) exten
     item_t q;
 
     bit wr,ok;
-    int lane;
+    int offset;
     logic [DW-1:0] value;
     logic [B-1:0] mask;
     ahblite_reg_sample sample_item;
@@ -285,14 +290,16 @@ class ahblite_wide_reg_adapter #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8)) exten
     ok=q.completed==(wr?$countones(mask):1) && q.responses.size()!=0;
     foreach(q.responses[i]) if(q.responses[i]!==0) ok=0;
     if(rw.addr%MAP_BYTES) return;
-    lane=rw.addr%B; rw.n_bits=8*MAP_BYTES; rw.kind=wr?UVM_WRITE:UVM_READ;
+    offset=rw.addr%B; rw.n_bits=8*MAP_BYTES; rw.kind=wr?UVM_WRITE:UVM_READ;
     if(q.status!=0 || !ok || (wr && $isunknown(mask))) return;
     rw.status=UVM_IS_OK;
     for(int i=0;i<MAP_BYTES;i++) begin
-      rw.byte_en[i]=!wr || mask[lane+i];
+      int lane;
+      lane=ahblite_chk_pkg::physical_byte_lane(offset+i,B,word_invariant_be);
+      rw.byte_en[i]=!wr || mask[lane];
       if(rw.byte_en[i]) begin
-        rw.data[8*i+:8]=value[8*(lane+i)+:8];
-        if($isunknown(value[8*(lane+i)+:8])) rw.status=UVM_HAS_X;
+        rw.data[8*i+:8]=value[8*lane+:8];
+        if($isunknown(value[8*lane+:8])) rw.status=UVM_HAS_X;
       end
     end
   endfunction
@@ -317,13 +324,21 @@ class ahblite_wide_reg_feed #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8))
       `uvm_fatal("RAL_WIDTH","Invalid passive register map geometry")
   endfunction
   protected function void split_beat(logic wr,logic [AW-1:0] address,
-      logic [DW-1:0] data,logic [B-1:0] lanes);
+      logic [DW-1:0] data,logic [B-1:0] lanes,input bit word_invariant_be=0);
+    logic [B-1:0] address_enables;
+    logic [DW-1:0] address_data;
     if($isunknown({wr,address,lanes})) begin rejected++; return; end
+    for(int offset=0;offset<B;offset++) begin
+      int lane;
+      lane=ahblite_chk_pkg::physical_byte_lane(offset,B,word_invariant_be);
+      address_enables[offset]=lanes[lane];
+      address_data[8*offset+:8]=data[8*lane+:8];
+    end
     for(int offset=0;offset<B;offset+=MAP_BYTES) begin
       ahblite_reg_sample s;
       bit bad;
-      if(!(lanes[offset+:MAP_BYTES])) continue;
-      if(!(&lanes[offset+:MAP_BYTES])) begin
+      if(!(address_enables[offset+:MAP_BYTES])) continue;
+      if(!(&address_enables[offset+:MAP_BYTES])) begin
         partial++;
         if(full_words_only) begin rejected++; continue; end
       end
@@ -332,10 +347,10 @@ class ahblite_wide_reg_feed #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8))
       s.operation.n_bits=8*MAP_BYTES; s.operation.status=UVM_IS_OK;
       s.operation.byte_en='0; s.operation.data='0;
       bad=0;
-      for(int j=0;j<MAP_BYTES;j++) if(lanes[offset+j]) begin
+      for(int j=0;j<MAP_BYTES;j++) if(address_enables[offset+j]) begin
         s.operation.byte_en[j]=1;
-        bad|=$isunknown(data[8*(offset+j)+:8]);
-        s.operation.data[8*j+:8]=data[8*(offset+j)+:8];
+        bad|=$isunknown(address_data[8*(offset+j)+:8]);
+        s.operation.data[8*j+:8]=address_data[8*(offset+j)+:8];
       end
       if(bad) begin rejected++; continue; end
       published++;
@@ -345,6 +360,6 @@ class ahblite_wide_reg_feed #(int AW=32,DW=32,MAP_BYTES=(DW>64?8:DW/8))
   virtual function void write(observation_t t);
     observation_t tr=t;
     if(tr.aborted || tr.malformed || tr.response!==0) begin rejected++; return; end
-    split_beat(tr.wr,tr.address,tr.data,tr.lanes);
+    split_beat(tr.wr,tr.address,tr.data,tr.lanes,tr.word_invariant_be);
   endfunction
 endclass
