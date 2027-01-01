@@ -293,6 +293,89 @@ module ahblite_matrix #(parameter int MANAGERS=2,TARGETS=2,AW=32,DW=32)(
   end
 endmodule
 
+// Stage an address map without changing the routing of a live AHB-Lite transfer.
+module ahblite_map_update #(
+    parameter int unsigned MANAGERS=1,TARGETS=1,AW=32,
+    parameter logic [TARGETS-1:0][AW-1:0] RESET_BASE='0,RESET_MASK='0,
+    parameter int unsigned MAX_WAIT=0
+) (
+    input  logic clk,rst_n,
+    input  logic update_valid,
+    input  logic [TARGETS-1:0][AW-1:0] proposed_base,proposed_mask,
+    output wire update_ready,
+    output logic pending,applied,rejected,
+    output logic timed_out,
+    output longint unsigned map_version,
+    output logic [TARGETS-1:0][AW-1:0] base,mask,
+    input  logic [MANAGERS-1:0][1:0] s_htrans,
+    input  logic [MANAGERS-1:0] s_hmastlock,s_hready,s_hresp,
+    input  logic [TARGETS-1:0][1:0] m_htrans,
+    input  logic [TARGETS-1:0] m_hmastlock,m_hready,
+    input  logic [TARGETS-1:0][MANAGERS-1:0] grant
+);
+  timeunit 1ns; timeprecision 1ps;
+  logic [TARGETS-1:0][AW-1:0] staged_base,staged_mask;
+  bit previously_quiet;
+  int unsigned wait_cycles;
+
+  function automatic bit valid_map(input logic [TARGETS-1:0][AW-1:0] next_base,next_mask);
+    if($isunknown({next_base,next_mask})) return 0;
+    for(int i=0;i<TARGETS;i++)
+      for(int j=i+1;j<TARGETS;j++)
+        if(((next_base[i]^next_base[j]) & next_mask[i] & next_mask[j])=='0) return 0;
+    return 1;
+  endfunction
+
+  initial begin
+    if(!MANAGERS || !TARGETS || !AW || !valid_map(RESET_BASE,RESET_MASK))
+      $fatal(1,"Invalid reset map for AHB-Lite");
+  end
+
+  wire quiet=s_htrans==='0 && s_hmastlock==='0 && s_hready==='1 && s_hresp==='0 &&
+             m_htrans==='0 && m_hmastlock==='0 && m_hready==='1 && grant==='0;
+  assign update_ready=rst_n===1'b1 && !pending;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    applied<=0;
+    rejected<=0;
+    timed_out<=0;
+    if(rst_n!==1'b1) begin
+      base<=RESET_BASE;
+      mask<=RESET_MASK;
+      staged_base<='0;
+      staged_mask<='0;
+      pending<=0;
+      previously_quiet<=0;
+      wait_cycles<=0;
+      map_version<=0;
+    end else begin
+      previously_quiet<=quiet;
+      if(pending) begin
+        if(quiet && previously_quiet) begin
+          base<=staged_base;
+          mask<=staged_mask;
+          pending<=0;
+          applied<=1;
+          map_version<=map_version+1;
+        end else if(MAX_WAIT) begin
+          if(wait_cycles==MAX_WAIT-1) begin
+            pending<=0;
+            rejected<=1;
+            timed_out<=1;
+          end else wait_cycles<=wait_cycles+1;
+        end
+      end else if(update_valid===1'b1 && update_ready) begin
+        if(valid_map(proposed_base,proposed_mask)) begin
+          staged_base<=proposed_base;
+          staged_mask<=proposed_mask;
+          pending<=1;
+          wait_cycles<=0;
+        end else rejected<=1;
+      end
+    end
+  end
+endmodule
+
 // Bundled-data simulation bridge. Reissue individual transfers in the destination domain.
 module ahblite_async_target #(parameter int AW=32,DW=32)(
   input logic rst_n,sclk,dclk,sel,ready_in,wr,input logic [1:0] trans,
